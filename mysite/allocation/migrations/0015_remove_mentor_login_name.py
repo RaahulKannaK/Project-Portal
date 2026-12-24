@@ -10,8 +10,16 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RemoveField(
-            model_name='mentor_login',
-            name='name',
+        # The name column was never physically added by migration 0011.
+        # Remove it from migration state only; the temporary table is later
+        # dropped entirely in migration 0017.
+        migrations.SeparateDatabaseAndState(
+            database_operations=[],
+            state_operations=[
+                migrations.RemoveField(
+                    model_name='mentor_login',
+                    name='name',
+                ),
+            ],
         ),
     ]
