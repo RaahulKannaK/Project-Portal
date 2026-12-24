@@ -10,10 +10,18 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.AddField(
-            model_name='mentor_login',
-            name='name',
-            field=models.CharField(default='', max_length=80, unique=True),
-            preserve_default=False,
+        # This temporary Mentor_Login table is deleted in migration 0017.
+        # Keep the field in migration state only to avoid TiDB's unsupported
+        # ADD COLUMN ... UNIQUE operation.
+        migrations.SeparateDatabaseAndState(
+            database_operations=[],
+            state_operations=[
+                migrations.AddField(
+                    model_name='mentor_login',
+                    name='name',
+                    field=models.CharField(default='', max_length=80, unique=True),
+                    preserve_default=False,
+                ),
+            ],
         ),
     ]
