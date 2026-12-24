@@ -10,9 +10,17 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RemoveField(
-            model_name='student',
-            name='id',
+        # The Student model is deleted and recreated by migrations 0005/0006.
+        # Keep the original database PK until that table is dropped: TiDB
+        # does not support dropping this integer primary key independently.
+        migrations.SeparateDatabaseAndState(
+            database_operations=[],
+            state_operations=[
+                migrations.RemoveField(
+                    model_name='student',
+                    name='id',
+                ),
+            ],
         ),
         migrations.RemoveField(
             model_name='student',
@@ -34,10 +42,17 @@ class Migration(migrations.Migration):
             field=models.CharField(default=0.0, max_length=50),
             preserve_default=False,
         ),
-        migrations.AddField(
-            model_name='student',
-            name='student_id',
-            field=models.CharField(default=0.0, max_length=10, primary_key=True, serialize=False),
-            preserve_default=False,
+        # State-only: the temporary Student table is dropped in 0005 and
+        # recreated with student_id as its primary key in 0006.
+        migrations.SeparateDatabaseAndState(
+            database_operations=[],
+            state_operations=[
+                migrations.AddField(
+                    model_name='student',
+                    name='student_id',
+                    field=models.CharField(default=0.0, max_length=10, primary_key=True, serialize=False),
+                    preserve_default=False,
+                ),
+            ],
         ),
     ]
