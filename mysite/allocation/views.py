@@ -7468,10 +7468,12 @@ def dynamic_csv_import(request, import_type):
             "required": [],
             "required_any": ["student_id", "name"],
             "aliases": {
-                "student_id": ["student_id", "student id", "reg no", "regno", "register no", "register number", "registration number", "roll no", "roll number", "rollno", "roll number", "admission no"],
+                # Registration/roll identifiers take priority over generic
+                # 'Student_Id' headings, which some college sheets use for section codes.
+                "student_id": ["registration number", "register number", "register no", "reg no", "regno", "roll number", "roll no", "rollno", "admission no", "student_id", "student id"],
                 "name": ["name", "student name", "full name", "candidate name"],
                 "cgpa": ["cgpa", "gpa", "grade point", "grade point average"],
-                "clas": ["class", "clas", "department", "branch", "section", "course"],
+                "clas": ["class", "clas", "section", "section code", "student section", "department", "branch", "course"],
                 "password": ["password", "login password", "default password"],
             },
         },
@@ -7609,8 +7611,11 @@ def dynamic_csv_import(request, import_type):
                             def header_key(value):
                                 return re.sub(r"[^a-z0-9]", "", value.lower())
                             for field in config["fields"]:
-                                aliases = {header_key(x) for x in config["aliases"].get(field, [field])}
-                                matching_headers = [h for h in headers if header_key(h) in aliases]
+                                ordered_aliases = config["aliases"].get(field, [field])
+                                matching_headers = [
+                                    h for alias in ordered_aliases for h in headers
+                                    if header_key(h) == header_key(alias)
+                                ]
                                 if matching_headers:
                                     combined_header = "Auto-combined: " + field.replace("_", " ").title()
                                     headers.append(combined_header)
@@ -7644,12 +7649,13 @@ def dynamic_csv_import(request, import_type):
                         return re.sub(r"[^a-z0-9]", "", value.lower())
                     suggestions = {}
                     for field in config["fields"]:
-                        aliases = {header_key(x) for x in config["aliases"].get(field, [field])}
+                        ordered_aliases = config["aliases"].get(field, [field])
                         combined_header = "Auto-combined: " + field.replace("_", " ").title()
-                        suggestions[field] = (
-                            combined_header if combined_header in headers
-                            else next((h for h in headers if header_key(h) in aliases), "")
+                        suggested_header = next(
+                            (h for alias in ordered_aliases for h in headers if header_key(h) == header_key(alias)),
+                            "",
                         )
+                        suggestions[field] = combined_header if combined_header in headers else suggested_header
                     token = uuid.uuid4().hex
                     new_rows_path = os.path.join(tempfile.gettempdir(), "portal_import_" + token + ".json")
                     with open(new_rows_path, "w", encoding="utf-8") as rows_file:
