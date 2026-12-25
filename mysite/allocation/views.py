@@ -7462,9 +7462,10 @@ def dynamic_csv_import(request, import_type):
         "student": {
             "label": "Students",
             "fields": ["student_id", "name", "cgpa", "clas", "password"],
-            "required": ["student_id", "name", "cgpa", "clas"],
+            "required": [],
+            "required_any": ["student_id", "name"],
             "aliases": {
-                "student_id": ["student_id", "student id", "reg no", "regno", "register no", "register number", "registration number", "roll no", "roll number", "admission no"],
+                "student_id": ["student_id", "student id", "reg no", "regno", "register no", "register number", "registration number", "roll no", "roll number", "rollno", "roll number", "admission no"],
                 "name": ["name", "student name", "full name", "candidate name"],
                 "cgpa": ["cgpa", "gpa", "grade point", "grade point average"],
                 "clas": ["class", "clas", "department", "branch", "section", "course"],
@@ -7608,8 +7609,12 @@ def dynamic_csv_import(request, import_type):
             else:
                 mapping = {field: request.POST.get("column_" + field, "") for field in config["fields"]}
                 missing = [field for field in config["required"] if not mapping.get(field)]
+                identity_options = config.get("required_any", [])
+                has_identity = not identity_options or any(mapping.get(field) for field in identity_options)
                 if missing:
                     error = "Please map these required fields: " + ", ".join(missing)
+                elif not has_identity:
+                    error = "For student imports, map at least Registration Number / Roll Number or Student Name. CGPA and Class are optional."
                 elif len(set(v for v in mapping.values() if v)) != len([v for v in mapping.values() if v]):
                     error = "Each destination field must use a different CSV column."
                 else:
@@ -7620,8 +7625,10 @@ def dynamic_csv_import(request, import_type):
 
         elif action == "import":
             mapping = state.get("mapping", {})
-            if not state.get("rows") or not all(mapping.get(x) for x in config["required"]):
-                error = "Please upload a CSV or XLSX file and map the required columns first."
+            identity_options = config.get("required_any", [])
+            has_identity = not identity_options or any(mapping.get(field) for field in identity_options)
+            if not state.get("rows") or not all(mapping.get(x) for x in config["required"]) or not has_identity:
+                error = "Please upload a CSV or XLSX file and map the required identity columns first."
             else:
                 try:
                     with transaction.atomic():
@@ -7630,20 +7637,69 @@ def dynamic_csv_import(request, import_type):
                             try:
                                 with transaction.atomic():
                                     if import_type == "student":
-                                        sid = values["student_id"]
-                                        if not sid or not values["name"] or not values["clas"]:
-                                            raise ValueError("Student ID, name and class are required.")
-                                        cgpa = float(values["cgpa"])
-                                        if not 0 <= cgpa <= 10:
-                                            raise ValueError("CGPA must be between 0 and 10.")
-                                        Student.objects.update_or_create(
-                                            student_id=sid,
-                                            defaults={"name": values["name"], "cgpa": cgpa, "clas": values["clas"]},
-                                        )
-                                        Stu_Login.objects.update_or_create(
-                                            username=sid,
-                                            defaults={"password": values.get("password") or sid},
-                                        )
+                                        sid = values.get("student_id", "").strip()
+                                        student_name = values.get("name", "").strip()
+                                        if not sid and not student_name:
+                                            raise ValueError("Provide a registration / roll number or student name to match this row.")
+
+                                        student = None
+                                        if sid:
+                                            student = Student.objects.filter(student_id=sid).first()
+                                        else:
+                                            name_matches = Student.objects.filter(name__iexact=student_name)
+                                            match_count = name_matches.count()
+                                            if match_count == 1:
+                                                student = name_matches.first()
+                                            elif match_count > 1:
+                                                raise ValueError("This student name matches multiple records. Include the registration / roll number to identify the correct student.")
+                                            else:
+                                                raise ValueError("No existing student has this name. Include the registration / roll number when creating a new student.")
+
+                                        if student is None:
+                                            if not sid or not student_name:
+                                                raise ValueError("To create a new student, both registration / roll number and student name are required.")
+                                            cgpa_value = values.get("cgpa", "").strip()
+                                            if cgpa_value:
+                                                cgpa = float(cgpa_value)
+                                                if not 0 <= cgpa <= 10:
+                                                    raise ValueError("CGPA must be between 0 and 10.")
+                                            else:
+                                                cgpa = 0
+                                            student = Student.objects.create(
+                                                student_id=sid,
+                                                name=student_name,
+                                                cgpa=cgpa,
+                                                clas=values.get("clas", "").strip(),
+                                            )
+                                            Stu_Login.objects.get_or_create(
+                                                username=sid,
+                                                defaults={"password": values.get("password") or sid},
+                                            )
+                                        else:
+                                            update_fields = []
+                                            if student_name:
+                                                student.name = student_name
+                                                update_fields.append("name")
+                                            cgpa_value = values.get("cgpa", "").strip()
+                                            if cgpa_value:
+                                                cgpa = float(cgpa_value)
+                                                if not 0 <= cgpa <= 10:
+                                                    raise ValueError("CGPA must be between 0 and 10.")
+                                                student.cgpa = cgpa
+                                                update_fields.append("cgpa")
+                                            class_value = values.get("clas", "").strip()
+                                            if class_value:
+                                                student.clas = class_value
+                                                update_fields.append("clas")
+                                            if update_fields:
+                                                student.save(update_fields=update_fields)
+                                            login, created = Stu_Login.objects.get_or_create(
+                                                username=student.student_id,
+                                                defaults={"password": values.get("password") or student.student_id},
+                                            )
+                                            if values.get("password") and not created:
+                                                login.password = values["password"]
+                                                login.save(update_fields=["password"])
                                     elif import_type == "mentor":
                                         username = values["username"]
                                         if not username or not values["name"] or not values["primary_domain"]:
