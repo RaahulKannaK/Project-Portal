@@ -7573,10 +7573,7 @@ def _apply_dynamic_import_row(import_type, values):
 def dynamic_csv_import(request, import_type):
     import csv
     import io
-    import os
     import re
-    import tempfile
-    import uuid
     from django.db import transaction
 
     configs = {
@@ -7647,16 +7644,19 @@ def dynamic_csv_import(request, import_type):
     config = configs[import_type]
     session_key = "dynamic_csv_" + import_type
     state = request.session.get(session_key, {})
-    # Keep parsed workbook rows in a short-lived server-side temp file. Storing
-    # hundreds of rows in the Django session makes every request/session save slow.
-    rows_token = state.get("rows_token")
-    rows_path = os.path.join(tempfile.gettempdir(), "portal_import_" + str(rows_token) + ".json") if rows_token else None
-    if rows_path and os.path.isfile(rows_path):
-        try:
-            with open(rows_path, "r", encoding="utf-8") as rows_file:
-                state["rows"] = json.load(rows_file)
-        except (OSError, ValueError):
-            state.pop("rows", None)
+    # Keep staged workbook data in TiDB, not the Render instance's temporary disk
+    # or the browser session. Reload it only while the coordinator is mapping it.
+    staged_job = None
+    staged_id = state.get("job_id")
+    if staged_id and state.get("step") in ("map", "preview"):
+        staged_job = ImportJob.objects.filter(
+            pk=staged_id, created_by=str(request.session.get("coordinator_id")),
+            status="draft",
+        ).first()
+        if staged_job:
+            state["rows"] = json.loads(staged_job.payload)
+        else:
+            state["rows"] = []
     error = None
     success = None
     imported = 0
@@ -7667,11 +7667,12 @@ def dynamic_csv_import(request, import_type):
         action = request.POST.get("action")
 
         if action == "cancel":
-            if rows_path and os.path.isfile(rows_path):
-                try:
-                    os.remove(rows_path)
-                except OSError:
-                    pass
+            draft_id = state.get("job_id")
+            if draft_id:
+                ImportJob.objects.filter(
+                    pk=draft_id, created_by=str(request.session.get("coordinator_id")),
+                    status="draft",
+                ).delete()
             request.session.pop(session_key, None)
             return redirect("coordinator_dashboard")
 
@@ -7774,19 +7775,25 @@ def dynamic_csv_import(request, import_type):
                             "",
                         )
                         suggestions[field] = combined_header if combined_header in headers else suggested_header
-                    token = uuid.uuid4().hex
-                    new_rows_path = os.path.join(tempfile.gettempdir(), "portal_import_" + token + ".json")
-                    with open(new_rows_path, "w", encoding="utf-8") as rows_file:
-                        json.dump(rows, rows_file, ensure_ascii=False)
-                    # Remove the previous upload's temporary data after the new
-                    # workbook has been safely parsed and written.
-                    if rows_path and os.path.isfile(rows_path):
-                        try:
-                            os.remove(rows_path)
-                        except OSError:
-                            pass
-                    state = {"headers": headers, "mapping": suggestions, "file_type": file_type, "rows_token": token}
-                    state["rows"] = rows
+                    previous_job_id = state.get("job_id")
+                    if previous_job_id:
+                        ImportJob.objects.filter(
+                            pk=previous_job_id, created_by=str(request.session.get("coordinator_id")),
+                            status="draft",
+                        ).delete()
+                    staged_job = ImportJob.objects.create(
+                        import_type=import_type,
+                        created_by=str(request.session.get("coordinator_id")),
+                        payload=json.dumps(rows, ensure_ascii=False),
+                        mapping=json.dumps(suggestions, ensure_ascii=False),
+                        total_rows=len(rows),
+                        status="draft",
+                    )
+                    state = {
+                        "headers": headers, "mapping": suggestions,
+                        "file_type": file_type, "job_id": staged_job.pk,
+                        "step": "map", "rows": rows,
+                    }
                     request.session[session_key] = {k: v for k, v in state.items() if k != "rows"}
                     request.session.modified = True
                 except Exception as exc:
@@ -7809,6 +7816,9 @@ def dynamic_csv_import(request, import_type):
                 else:
                     state["mapping"] = mapping
                     state["step"] = "preview"
+                    if staged_job:
+                        staged_job.mapping = json.dumps(mapping, ensure_ascii=False)
+                        staged_job.save(update_fields=["mapping", "updated_at"])
                     request.session[session_key] = {k: v for k, v in state.items() if k != "rows"}
                     request.session.modified = True
 
@@ -7820,24 +7830,21 @@ def dynamic_csv_import(request, import_type):
             if not rows or not all(mapping.get(x) for x in config["required"]) or not has_identity:
                 error = "Please upload a file and map the required identity columns first."
             else:
-                job = ImportJob.objects.create(
-                    import_type=import_type,
+                job = ImportJob.objects.filter(
+                    pk=state.get("job_id"),
                     created_by=str(request.session.get("coordinator_id")),
-                    payload=json.dumps(rows, ensure_ascii=False),
-                    mapping=json.dumps(mapping, ensure_ascii=False),
-                    total_rows=len(rows),
-                    status="queued",
-                )
-                state["step"] = "processing"
-                state["job_id"] = job.pk
-                state.pop("rows", None)
-                request.session[session_key] = {k: v for k, v in state.items() if k != "rows"}
-                request.session.modified = True
-                if rows_path and os.path.isfile(rows_path):
-                    try:
-                        os.remove(rows_path)
-                    except OSError:
-                        pass
+                    status="draft",
+                ).first()
+                if not job:
+                    error = "The staged upload has expired. Please upload the file again."
+                else:
+                    job.mapping = json.dumps(mapping, ensure_ascii=False)
+                    job.status = "queued"
+                    job.save(update_fields=["mapping", "status", "updated_at"])
+                    state["step"] = "processing"
+                    state.pop("rows", None)
+                    request.session[session_key] = {k: v for k, v in state.items() if k != "rows"}
+                    request.session.modified = True
 
         elif action == "process_batch":
             job_id = request.POST.get("job_id")
@@ -7897,15 +7904,14 @@ def dynamic_csv_import(request, import_type):
             })
 
     state = request.session.get(session_key, state)
-    # Reload row data after fetching the compact session metadata.
-    current_token = state.get("rows_token")
-    current_rows_path = os.path.join(tempfile.gettempdir(), "portal_import_" + str(current_token) + ".json") if current_token else None
-    if current_rows_path and os.path.isfile(current_rows_path):
-        try:
-            with open(current_rows_path, "r", encoding="utf-8") as rows_file:
-                state["rows"] = json.load(rows_file)
-        except (OSError, ValueError):
-            state["rows"] = []
+    # Rehydrate staged rows from the database for mapping and preview screens.
+    current_job_id = state.get("job_id")
+    if current_job_id and state.get("step") in ("map", "preview"):
+        current_job = ImportJob.objects.filter(
+            pk=current_job_id, created_by=str(request.session.get("coordinator_id")),
+            status="draft",
+        ).first()
+        state["rows"] = json.loads(current_job.payload) if current_job else []
     job_info = None
     job_id = state.get("job_id")
     if job_id and state.get("step") == "processing":
