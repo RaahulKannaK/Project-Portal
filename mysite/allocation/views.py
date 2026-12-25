@@ -7611,7 +7611,7 @@ def _apply_dynamic_import_row(import_type, values):
                 member_names=member_names, student_class=student_class,
                 domain=values.get("domain") or "",
             )
-    elif import_type == "allocation":
+    elif import_type in ("allocation", "allocation_new", "allocation_existing"):
         # This path records assignments already made by the department.
         # It deliberately does not call the ML allocation algorithm or create
         # teams/mentors. Both references must already exist in the database.
@@ -7639,6 +7639,11 @@ def _apply_dynamic_import_row(import_type, values):
 
         team = teams[0]
         mentor = next(iter(unique_mentors.values()))
+        current_allocation = AllocationResult.objects.filter(team_name=team.project_title).first()
+        if import_type == "allocation_new" and current_allocation:
+            raise ValueError("This team already has a mentor allocation. Choose Existing Data to update it.")
+        if import_type == "allocation_existing" and not current_allocation:
+            raise ValueError("This team has no saved allocation yet. Choose New Data to add it.")
         try:
             score = float(values.get("similarity_score") or 0)
         except (TypeError, ValueError):
@@ -7743,9 +7748,9 @@ def dynamic_csv_import(request, import_type):
         return redirect("login")
 
     config = configs[import_type]
-    team_mode = request.GET.get("mode", "new") if import_type == "team" else ""
+    team_mode = request.GET.get("mode", "new") if import_type in ("team", "allocation") else ""
     if team_mode not in ("new", "existing"):
-        team_mode = "new" if import_type == "team" else ""
+        team_mode = "new" if import_type in ("team", "allocation") else ""
     session_key = "dynamic_csv_" + import_type + ("_" + team_mode if team_mode else "")
     state = request.session.get(session_key, {})
     # Keep staged workbook data in TiDB, not the Render instance's temporary disk
@@ -7886,7 +7891,7 @@ def dynamic_csv_import(request, import_type):
                             status="draft",
                         ).delete()
                     staged_job = ImportJob.objects.create(
-                        import_type=("team_" + team_mode if import_type == "team" else import_type),
+                        import_type=(import_type + "_" + team_mode if import_type in ("team", "allocation") else import_type),
                         created_by=str(request.session.get("coordinator_id")),
                         payload=json.dumps(rows, ensure_ascii=False),
                         mapping=json.dumps(suggestions, ensure_ascii=False),
