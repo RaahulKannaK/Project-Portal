@@ -7984,11 +7984,11 @@ def dynamic_csv_import(request, import_type):
                     if not error:
                         job.mapping = json.dumps(mapping, ensure_ascii=False)
                         job.status = "queued"
-                    job.save(update_fields=["mapping", "status", "updated_at"])
-                    state["step"] = "processing"
-                    state.pop("rows", None)
-                    request.session[session_key] = {k: v for k, v in state.items() if k != "rows"}
-                    request.session.modified = True
+                        job.save(update_fields=["payload", "total_rows", "mapping", "status", "updated_at"])
+                        state["step"] = "processing"
+                        state.pop("rows", None)
+                        request.session[session_key] = {k: v for k, v in state.items() if k != "rows"}
+                        request.session.modified = True
 
         elif action == "process_batch":
             job_id = request.POST.get("job_id")
