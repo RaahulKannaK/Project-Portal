@@ -10,7 +10,7 @@ from django.urls import path, include
 from django.views.generic import TemplateView
 from allocation.views import (
     # ---------------- Auth & Dashboards ----------------
-    login_view, student_dashboard, mentor_dashboard, coordinator_dashboard, logout_view, coordinator_upload_choice,
+    login_view, student_dashboard, mentor_dashboard, coordinator_dashboard, logout_view, coordinator_upload_choice, coordinator_allocation_upload_choice,
     
     # ---------------- HOD Dashboard ----------------
     hod_dashboard,    # HOD ML Allocation
@@ -234,6 +234,7 @@ urlpatterns = [
 
     # ==================== CSV UPLOAD ====================
     path('coordinator/upload/', coordinator_upload_choice, name='coordinator_upload_choice'),
+    path('coordinator/upload/allocations/', coordinator_allocation_upload_choice, name='coordinator_allocation_upload_choice'),
     path('upload/team-roster/', dynamic_csv_import, {'import_type': 'team'}, name='upload_team_roster'),
     path('upload/student/', dynamic_csv_import, {'import_type': 'student'}, name='upload_student_csv'),
     path('upload/mentor/', dynamic_csv_import, {'import_type': 'mentor'}, name='upload_mentor_csv'),
