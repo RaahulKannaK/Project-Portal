@@ -2634,53 +2634,86 @@ def allocate_view(request):
 @csrf_exempt
 def save_allocations(request):
     """
-    Save manually edited allocations from Table 2
+    Save coordinator-entered team/mentor assignments.
+    Manual entries must reference existing Team and Mentor records.
     """
     if request.method != "POST":
         return JsonResponse({"status": "fail", "message": "POST required"}, status=400)
 
     try:
+        from django.db import transaction
+
         data = json.loads(request.body)
         allocations = data.get("allocations", [])
-        
-        print(f"💾 Saving {len(allocations)} allocations...")
+        prepared = []
+        errors = []
 
-        # Option 1: Replace all existing allocations
-        # AllocationResult.objects.all().delete()
-        
-        # Option 2: Update or create each
-        for idx, alloc in enumerate(allocations):
-            team_name = alloc.get("teamName", "").strip()
-            if not team_name:
+        for index, alloc in enumerate(allocations, start=1):
+            team_value = (alloc.get("teamName") or "").strip()
+            mentor_value = (alloc.get("mentorName") or "").strip()
+            if not team_value and not mentor_value:
                 continue
-                
-            AllocationResult.objects.update_or_create(
-                team_name=team_name,
-                defaults={
-                    "team_domain": alloc.get("teamDomain", ""),
-                    "mentor_name": alloc.get("mentorName", ""),
-                    "mentor_domain": alloc.get("mentorDomain", ""),
-                    "experience": "Unknown",  # Or derive from mentor lookup
-                    "similarity_score": 0,     # Manual entry has no ML score
-                    "reason": "Manually assigned",
-                    "alt_domains": ""
-                }
+            if not team_value or not mentor_value:
+                errors.append(f"Row {index}: both team and mentor are required.")
+                continue
+
+            team_matches = list(Team.objects.filter(project_title__iexact=team_value)[:2])
+            if len(team_matches) != 1:
+                errors.append(f"Row {index}: team '{team_value}' was not found or is ambiguous.")
+                continue
+
+            mentor_matches = list(
+                Mentor.objects.filter(username__iexact=mentor_value) |
+                Mentor.objects.filter(name__iexact=mentor_value)
             )
+            mentor_by_id = {mentor.pk: mentor for mentor in mentor_matches}
+            if len(mentor_by_id) != 1:
+                errors.append(
+                    f"Row {index}: mentor '{mentor_value}' was not found or is ambiguous. Use a unique mentor name or username."
+                )
+                continue
+
+            prepared.append((team_matches[0], next(iter(mentor_by_id.values())), alloc))
+
+        if errors:
+            return JsonResponse({
+                "status": "fail",
+                "message": "Please correct the listed rows. No manual allocations were saved.",
+                "errors": errors[:20],
+            }, status=400)
+
+        if not prepared:
+            return JsonResponse({
+                "status": "fail",
+                "message": "Enter at least one complete team and mentor assignment."
+            }, status=400)
+
+        with transaction.atomic():
+            for team, mentor, alloc in prepared:
+                AllocationResult.objects.update_or_create(
+                    team_name=team.project_title,
+                    defaults={
+                        "team_domain": (alloc.get("teamDomain") or "").strip() or team.domain or "",
+                        "mentor_name": mentor.name,
+                        "mentor_domain": (alloc.get("mentorDomain") or "").strip() or mentor.primary_domain or "",
+                        "experience": "Expert" if mentor.experience >= 4 else "Beginner",
+                        "similarity_score": 0,
+                        "reason": "Manually assigned by coordinator",
+                        "alt_domains": mentor.alternative_domains or "",
+                    }
+                )
 
         return JsonResponse({
             "status": "success",
-            "saved": len(allocations),
-            "message": f"{len(allocations)} allocations saved successfully"
+            "saved": len(prepared),
+            "message": f"{len(prepared)} manual allocations saved successfully."
         })
 
     except Exception as e:
-        print("❌ Save error:", e)
+        print("Manual allocation save error:", e)
         import traceback
         traceback.print_exc()
-        return JsonResponse({
-            "status": "fail",
-            "message": str(e)
-        }, status=500)
+        return JsonResponse({"status": "fail", "message": str(e)}, status=500)
 
 from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.decorators import login_required
