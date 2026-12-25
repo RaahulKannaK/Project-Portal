@@ -8106,3 +8106,11 @@ def coordinator_upload_choice(request):
     if not request.session.get("coordinator_id"):
         return redirect("login")
     return render(request, "coordinator/upload_choice.html")
+
+
+
+def coordinator_allocation_upload_choice(request):
+    """Show New Data / Existing Data choices before importing mentor allocations."""
+    if not request.session.get("coordinator_id"):
+        return redirect("login")
+    return render(request, "coordinator/upload_choice.html", {"upload_kind": "allocation"})
