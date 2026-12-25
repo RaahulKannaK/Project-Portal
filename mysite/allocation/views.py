@@ -1158,10 +1158,7 @@ def hod_run_allocation(request):
     teams_data = [{
         "id": t.id,
         "name": t.project_title,
-        "domain": t.domain,
-        "member_names": t.member_names or "",
-        "members": t.members or "",
-        "leader_id": t.leader_id or "",
+        "domain": t.domain
     } for t in teams_qs]
 
     return render(request, "hod/hod_allocation.html", {
@@ -2623,7 +2620,10 @@ def allocate_view(request):
     teams_data = [{
         "id": t.id,
         "name": t.project_title,
-        "domain": t.domain
+        "domain": t.domain,
+        "member_names": t.member_names or "",
+        "members": t.members or "",
+        "leader_id": t.leader_id or "",
     } for t in teams_qs]
 
     return render(request, "coordinator/men_team_result.html", {
