@@ -7576,6 +7576,41 @@ def _apply_dynamic_import_row(import_type, values):
             username=username,
             defaults={"name": values["name"], "password": values.get("password") or username},
         )
+    elif import_type in ("team_new", "team_existing"):
+        title = (values.get("project_title") or "").strip()
+        leader_id = (values.get("leader_id") or "").strip()
+        members = (values.get("members") or "").strip()
+        member_names = (values.get("member_names") or "").strip()
+        if not title or not leader_id or not members or not member_names:
+            raise ValueError("Project title, team leader, member IDs and member names are required.")
+        if len(title) > 100:
+            raise ValueError("Project title exceeds the 100-character limit.")
+        matches = list(Team.objects.filter(project_title__iexact=title)[:2])
+        if len(matches) > 1:
+            raise ValueError("Multiple teams already use this project title; resolve duplicates first.")
+        existing = matches[0] if matches else None
+        if import_type == "team_new" and existing:
+            raise ValueError("Team already exists. Choose Existing Data to update its roster.")
+        if import_type == "team_existing" and not existing:
+            raise ValueError("Team not found. Choose New Data to create this team.")
+        student_class = (values.get("student_class") or "").strip()
+        if not student_class:
+            first_student = Student.objects.filter(student_id=leader_id).first()
+            student_class = first_student.clas if first_student and first_student.clas else ""
+        if existing:
+            existing.leader_id = leader_id
+            existing.members = members
+            existing.member_names = member_names
+            existing.student_class = student_class or existing.student_class
+            if values.get("domain"):
+                existing.domain = values["domain"]
+            existing.save(update_fields=["leader_id", "members", "member_names", "student_class", "domain"])
+        else:
+            Team.objects.create(
+                project_title=title, leader_id=leader_id, members=members,
+                member_names=member_names, student_class=student_class,
+                domain=values.get("domain") or "",
+            )
     elif import_type == "allocation":
         # This path records assignments already made by the department.
         # It deliberately does not call the ML allocation algorithm or create
@@ -7672,6 +7707,18 @@ def dynamic_csv_import(request, import_type):
                 "password": ["password", "login password", "default password"],
             },
         },
+        "team": {
+            "label": "Team rosters",
+            "fields": ["project_title", "student_id", "student_name", "student_class", "domain"],
+            "required": ["project_title", "student_id", "student_name"],
+            "aliases": {
+                "project_title": ["project title", "project name", "title", "project"],
+                "student_id": ["registration number", "register number", "register no", "reg no", "roll number", "roll no", "student id", "student_id"],
+                "student_name": ["student name", "name", "member name", "full name"],
+                "student_class": ["class", "section", "department", "branch", "student class"],
+                "domain": ["domain", "project domain", "specialization", "specialisation"],
+            },
+        },
         "allocation": {
             "label": "Existing mentor allocations",
             "fields": ["team_name", "mentor", "team_domain", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"],
@@ -7696,7 +7743,10 @@ def dynamic_csv_import(request, import_type):
         return redirect("login")
 
     config = configs[import_type]
-    session_key = "dynamic_csv_" + import_type
+    team_mode = request.GET.get("mode", "new") if import_type == "team" else ""
+    if team_mode not in ("new", "existing"):
+        team_mode = "new" if import_type == "team" else ""
+    session_key = "dynamic_csv_" + import_type + ("_" + team_mode if team_mode else "")
     state = request.session.get(session_key, {})
     # Keep staged workbook data in TiDB, not the Render instance's temporary disk
     # or the browser session. Reload it only while the coordinator is mapping it.
@@ -7836,7 +7886,7 @@ def dynamic_csv_import(request, import_type):
                             status="draft",
                         ).delete()
                     staged_job = ImportJob.objects.create(
-                        import_type=import_type,
+                        import_type=("team_" + team_mode if import_type == "team" else import_type),
                         created_by=str(request.session.get("coordinator_id")),
                         payload=json.dumps(rows, ensure_ascii=False),
                         mapping=json.dumps(suggestions, ensure_ascii=False),
@@ -7892,8 +7942,48 @@ def dynamic_csv_import(request, import_type):
                 if not job:
                     error = "The staged upload has expired. Please upload the file again."
                 else:
-                    job.mapping = json.dumps(mapping, ensure_ascii=False)
-                    job.status = "queued"
+                    if import_type == "team":
+                        source_rows = json.loads(job.payload)
+                        grouped = {}
+                        active_title = ""
+                        for source in source_rows:
+                            title_value = str(source.get(mapping.get("project_title", ""), "") or "").strip()
+                            if title_value:
+                                active_title = title_value
+                            student_id = str(source.get(mapping.get("student_id", ""), "") or "").strip()
+                            student_name = str(source.get(mapping.get("student_name", ""), "") or "").strip()
+                            if not active_title or not student_id or not student_name:
+                                continue
+                            group = grouped.setdefault(active_title, {
+                                "project_title": active_title, "student_ids": [],
+                                "student_names": [], "student_class": "", "domain": "",
+                            })
+                            if student_id not in group["student_ids"]:
+                                group["student_ids"].append(student_id)
+                                group["student_names"].append(student_name)
+                            class_value = str(source.get(mapping.get("student_class", ""), "") or "").strip()
+                            domain_value = str(source.get(mapping.get("domain", ""), "") or "").strip()
+                            if class_value and not group["student_class"]:
+                                group["student_class"] = class_value
+                            if domain_value and not group["domain"]:
+                                group["domain"] = domain_value
+                        if not grouped:
+                            error = "No complete team rows found. Map project title, registration number and student name."
+                        else:
+                            aggregated = [{
+                                "project_title": g["project_title"],
+                                "leader_id": g["student_ids"][0],
+                                "members": ", ".join(g["student_ids"]),
+                                "member_names": ", ".join(g["student_names"]),
+                                "student_class": g["student_class"],
+                                "domain": g["domain"],
+                            } for g in grouped.values()]
+                            job.payload = json.dumps(aggregated, ensure_ascii=False)
+                            job.total_rows = len(aggregated)
+                            mapping = {field: field for field in aggregated[0].keys()}
+                    if not error:
+                        job.mapping = json.dumps(mapping, ensure_ascii=False)
+                        job.status = "queued"
                     job.save(update_fields=["mapping", "status", "updated_at"])
                     state["step"] = "processing"
                     state.pop("rows", None)
