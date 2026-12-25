@@ -503,6 +503,8 @@
     .toast-error {
       border-left: 4px solid var(--danger);
     }
+  .team-members-preview{display:block;margin-top:5px;color:#58756a;font-size:10px;line-height:1.35;max-width:240px;white-space:normal}
+  .autocomplete-members{font-size:10px;color:#6b8178;margin-top:3px;white-space:normal}
   </style>
 </head>
 
@@ -682,7 +684,10 @@
       {
         id: {{ team.id }},
         name: "{{ team.name|escapejs }}",
-        domain: "{{ team.domain|escapejs }}"
+        domain: "{{ team.domain|escapejs }}",
+        memberNames: "{{ team.member_names|escapejs }}",
+        memberIds: "{{ team.members|escapejs }}",
+        leaderId: "{{ team.leader_id|escapejs }}"
       }{% if not forloop.last %}, {% endif %}
       {% endfor %}
     ];
@@ -809,6 +814,7 @@
           <div class="autocomplete-item" data-index="${idx}">
             <div>${item[this.displayField]}</div>
             ${item.domain ? `<div class="item-domain">${item.domain}</div>` : ''}
+            ${item.memberNames ? `<div class="autocomplete-members">Members: ${item.memberNames}</div>` : ''}
           </div>
         `).join('');
 
@@ -876,13 +882,21 @@
       // Team (autocomplete)
       const tdTeam = document.createElement('td');
       const teamWrap = document.createElement('div');
-      new AutocompleteInput(teamWrap, TEAMS_DATA, 'name', ['name', 'domain'], (item) => {
-        // Auto-fill team domain when team selected
+      const membersPreview = document.createElement('small');
+      membersPreview.className = 'team-members-preview';
+      new AutocompleteInput(teamWrap, TEAMS_DATA, 'name', ['name', 'domain', 'memberNames', 'memberIds'], (item) => {
+        // Selecting a saved project also shows its roster and fills the team domain.
         const domainInput = tr.querySelector('[data-field="teamDomain"] input');
         if (domainInput && item.domain) domainInput.value = item.domain;
+        membersPreview.textContent = item.memberNames ? 'Members: ' + item.memberNames : 'Roster details are missing';
       });
-      if (data.teamName) teamWrap.querySelector('input').value = data.teamName;
+      if (data.teamName) {
+        teamWrap.querySelector('input').value = data.teamName;
+        const savedTeam = TEAMS_DATA.find(item => item.name.toLowerCase() === data.teamName.toLowerCase());
+        if (savedTeam) membersPreview.textContent = savedTeam.memberNames ? 'Members: ' + savedTeam.memberNames : 'Roster details are missing';
+      }
       tdTeam.appendChild(teamWrap);
+      tdTeam.appendChild(membersPreview);
       tr.appendChild(tdTeam);
 
       // Team Domain (autocomplete from team domains)
