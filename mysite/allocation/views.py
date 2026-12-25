@@ -7543,20 +7543,39 @@ def _apply_dynamic_import_row(import_type, values):
             username=username,
             defaults={"name": values["name"], "password": values.get("password") or username},
         )
-    else:
-        team_name = values["team_name"]
-        mentor_value = values["mentor"]
+    elif import_type == "allocation":
+        # This path records assignments already made by the department.
+        # It deliberately does not call the ML allocation algorithm or create
+        # teams/mentors. Both references must already exist in the database.
+        team_name = (values.get("team_name") or "").strip()
+        mentor_value = (values.get("mentor") or "").strip()
         if not team_name or not mentor_value:
-            raise ValueError("Team and mentor are required.")
-        team = Team.objects.filter(project_title__iexact=team_name).first()
-        mentor = Mentor.objects.filter(username__iexact=mentor_value).first()
-        if not mentor:
-            mentor = Mentor.objects.filter(name__iexact=mentor_value).first()
-        if not team:
-            raise ValueError("Team not found in the database.")
-        if not mentor:
-            raise ValueError("Mentor not found; use an existing mentor name or username.")
-        score = float(values.get("similarity_score") or 0)
+            raise ValueError("Team name and assigned mentor are required.")
+
+        teams = list(Team.objects.filter(project_title__iexact=team_name)[:2])
+        if not teams:
+            raise ValueError("Team not found. Import/create the team before importing its allocation.")
+        if len(teams) > 1:
+            raise ValueError("More than one team has this name. Resolve duplicate team names before importing.")
+
+        mentors = list(
+            Mentor.objects.filter(username__iexact=mentor_value) |
+            Mentor.objects.filter(name__iexact=mentor_value)
+        )
+        # De-duplicate a mentor that matched both username and name.
+        unique_mentors = {mentor.pk: mentor for mentor in mentors}
+        if not unique_mentors:
+            raise ValueError("Mentor not found. Use an existing mentor name or staff username.")
+        if len(unique_mentors) > 1:
+            raise ValueError("Mentor value matches multiple records. Use the unique staff username.")
+
+        team = teams[0]
+        mentor = next(iter(unique_mentors.values()))
+        try:
+            score = float(values.get("similarity_score") or 0)
+        except (TypeError, ValueError):
+            raise ValueError("Similarity score must be numeric.")
+
         AllocationResult.objects.update_or_create(
             team_name=team.project_title,
             defaults={
@@ -7569,6 +7588,8 @@ def _apply_dynamic_import_row(import_type, values):
                 "reason": values.get("reason") or "Imported existing allocation",
             },
         )
+    else:
+        raise ValueError("Unsupported import type.")
 
 def dynamic_csv_import(request, import_type):
     import csv
