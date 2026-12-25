@@ -636,6 +636,11 @@
         </div>
       </div>
 
+      <div class="alert alert-info mx-3 mt-3 mb-0" style="border-radius:12px;border:1px solid #cfe7dc;background:#edf8f2;color:#174b3b;">
+        <strong>Team-first workflow:</strong> Manual and file-based mentor allocation use the saved Team records. Upload each project roster first so the project title, leader registration number and all member details are stored. Then select that project and assign an existing mentor.
+        <a href="{% url 'coordinator_upload_choice' %}" class="fw-bold ms-1" style="color:#075e48;">Upload team roster →</a>
+        {% if not teams_data %}<div class="mt-2 fw-semibold text-danger">No teams are available yet. Upload the team roster before adding mentor allocations.</div>{% endif %}
+      </div>
       <div class="table-responsive">
         <table class="edit-table" id="editTable">
           <thead>
