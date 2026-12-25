@@ -7685,7 +7685,7 @@ def dynamic_csv_import(request, import_type):
                 else:
                     state["mapping"] = mapping
                     state["step"] = "preview"
-                    request.session[session_key] = state
+                    request.session[session_key] = {k: v for k, v in state.items() if k != "rows"}
                     request.session.modified = True
 
         elif action == "import":
@@ -7844,6 +7844,15 @@ def dynamic_csv_import(request, import_type):
                     error = "Import was rolled back: " + str(exc)
 
     state = request.session.get(session_key, state)
+    # Reload row data after fetching the compact session metadata.
+    current_token = state.get("rows_token")
+    current_rows_path = os.path.join(tempfile.gettempdir(), "portal_import_" + str(current_token) + ".json") if current_token else None
+    if current_rows_path and os.path.isfile(current_rows_path):
+        try:
+            with open(current_rows_path, "r", encoding="utf-8") as rows_file:
+                state["rows"] = json.load(rows_file)
+        except (OSError, ValueError):
+            state["rows"] = []
     headers = state.get("headers", [])
     mapping = state.get("mapping", {})
     preview_rows = state.get("rows", [])[:8]
