@@ -732,14 +732,14 @@
           {% endif %}
 
           <div class="alert alert-info border-0 mb-4" style="background: rgba(59, 130, 246, 0.1); color: var(--primary);">
-            <strong><i class="fas fa-info-circle me-2"></i>CSV Format Required:</strong>
+            <strong><i class="fas fa-info-circle me-2"></i>Example columns (your CSV headers can be different):</strong>
             <div class="table-responsive mt-2">
               <table class="table table-sm" style="color: inherit;">
                 <thead>
-                  <tr><th>student_id</th><th>name</th><th>cgpa</th><th>clas</th><th>username</th><th>password</th></tr>
+                  <tr><th>student_id</th><th>name</th><th>cgpa</th><th>clas</th><th>password (optional)</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td>24UCS201</td><td>Salis</td><td>8.5</td><td>CSE-B</td><td>salis_24</td><td>pass123</td></tr>
+                  <tr><td>24UCS201</td><td>Salis</td><td>8.5</td><td>CSE-B</td><td>leave blank for register-number default</td></tr>
                 </tbody>
               </table>
             </div>
@@ -905,7 +905,7 @@
                 </tbody>
               </table>
             </div>
-            <small class="text-muted">* alternative_domains is optional (comma-separated)</small>
+            <small class="text-muted">* alternative_domains and password are optional. If password is omitted, username is used as the initial password.</small>
           </div>
 
           <form method="post" enctype="multipart/form-data" action="{% url 'upload_mentor_csv' %}">
@@ -1055,10 +1055,10 @@
             <div class="table-responsive mt-2">
               <table class="table table-sm" style="color: inherit;">
                 <thead>
-                  <tr><th>username</th><th>name</th><th>password</th></tr>
+                  <tr><th>username</th><th>name</th><th>password (optional)</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td>hod_cse</td><td>Dr. Williams</td><td>hod123</td></tr>
+                  <tr><td>hod_cse</td><td>Dr. Williams</td><td>leave blank for username default</td></tr>
                 </tbody>
               </table>
             </div>
