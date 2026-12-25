@@ -7551,27 +7551,55 @@ def dynamic_csv_import(request, import_type):
                             read_only=True,
                             data_only=True,
                         )
-                        worksheet = workbook.active
-                        sheet_rows = worksheet.iter_rows(values_only=True)
-                        first_row = next(sheet_rows, None)
-                        headers = [str(value).strip() if value is not None else "" for value in (first_row or ())]
-                        while headers and not headers[-1]:
-                            headers.pop()
-                        if not headers or not any(headers):
-                            raise ValueError("The first worksheet has no column headers.")
+                        # Read every worksheet, not only the active one. Rows from
+                        # different sheets are later upserted by registration number,
+                        # so a second sheet can add CGPA/class without duplicating a student.
                         rows = []
-                        for excel_row in sheet_rows:
-                            cleaned = {}
-                            for index, header in enumerate(headers):
-                                if header:
-                                    value = excel_row[index] if index < len(excel_row) else None
-                                    cleaned[header] = "" if value is None else str(value).strip()
-                            if any(str(value or "").strip() for value in cleaned.values()):
-                                rows.append(cleaned)
-                            if len(rows) > 1000:
-                                raise ValueError("Please split files into batches of 1,000 rows or fewer.")
+                        headers = []
+                        sheet_names = []
+                        for worksheet in workbook.worksheets:
+                            sheet_rows = worksheet.iter_rows(values_only=True)
+                            first_row = next(sheet_rows, None)
+                            sheet_headers = [str(value).strip() if value is not None else "" for value in (first_row or ())]
+                            while sheet_headers and not sheet_headers[-1]:
+                                sheet_headers.pop()
+                            if not sheet_headers or not any(sheet_headers):
+                                continue
+                            sheet_names.append(worksheet.title)
+                            for header in sheet_headers:
+                                if header and header not in headers:
+                                    headers.append(header)
+                            for excel_row in sheet_rows:
+                                cleaned = {}
+                                for index, header in enumerate(sheet_headers):
+                                    if header:
+                                        value = excel_row[index] if index < len(excel_row) else None
+                                        cleaned[header] = "" if value is None else str(value).strip()
+                                if any(str(value or "").strip() for value in cleaned.values()):
+                                    rows.append(cleaned)
+                                if len(rows) > 1000:
+                                    raise ValueError("Please split workbooks into batches of 1,000 data rows or fewer.")
+                        if not rows:
+                            raise ValueError("No worksheets with column headers and data rows were found.")
+                        # For student files, combine differently named but recognised
+                        # columns (for example 'Roll No' and 'Register Number') into
+                        # one selectable source column across all worksheets.
+                        if import_type == "student":
+                            def header_key(value):
+                                return re.sub(r"[^a-z0-9]", "", value.lower())
+                            for field in config["fields"]:
+                                aliases = {header_key(x) for x in config["aliases"].get(field, [field])}
+                                matching_headers = [h for h in headers if header_key(h) in aliases]
+                                if matching_headers:
+                                    combined_header = "Auto-combined: " + field.replace("_", " ").title()
+                                    headers.append(combined_header)
+                                    for row in rows:
+                                        row[combined_header] = next(
+                                            (row.get(source, "") for source in matching_headers if row.get(source, "")),
+                                            "",
+                                        )
                         workbook.close()
-                        file_type = "Excel (.xlsx)"
+                        file_type = "Excel (.xlsx) — " + ", ".join(sheet_names)
                     else:
                         raw = uploaded.read().decode("utf-8-sig")
                         sample = raw[:4096]
