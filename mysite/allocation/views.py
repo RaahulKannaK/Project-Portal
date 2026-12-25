@@ -8165,6 +8165,7 @@ def dynamic_csv_import(request, import_type):
             else "coordinator_allocation_upload_choice" if import_type == "allocation"
             else "coordinator_dashboard"
         ),
+        "upload_mode": team_mode,
     })
 
 
