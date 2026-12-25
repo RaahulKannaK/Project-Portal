@@ -7503,7 +7503,7 @@ def dynamic_csv_import(request, import_type):
             "required": ["team_name", "mentor"],
             "aliases": {
                 "team_name": ["team", "team name", "project", "project name", "project title", "title"],
-                "mentor": ["mentor", "mentor name", "staff", "staff name", "faculty", "faculty name", "mentor username", "staff id", "employee id"],
+                "mentor": ["mentor", "mentor name", "staff", "staff name", "faculty", "faculty name", "mentor username", "mentor id", "mentor code", "allocated mentor", "assigned mentor", "staff id", "employee id"],
                 "team_domain": ["team domain", "project domain", "domain"],
                 "mentor_domain": ["mentor domain", "specialization", "specialisation"],
                 "alt_domains": ["alternative domains", "other domains", "alt domains"],
