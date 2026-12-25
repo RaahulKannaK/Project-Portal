@@ -7783,6 +7783,10 @@ def dynamic_csv_import(request, import_type):
                     status="draft",
                 ).delete()
             request.session.pop(session_key, None)
+            if import_type == "team":
+                return redirect("coordinator_upload_choice")
+            if import_type == "allocation":
+                return redirect("coordinator_allocation_upload_choice")
             return redirect("coordinator_dashboard")
 
         if action == "upload":
@@ -7986,6 +7990,54 @@ def dynamic_csv_import(request, import_type):
                             job.payload = json.dumps(aggregated, ensure_ascii=False)
                             job.total_rows = len(aggregated)
                             mapping = {field: field for field in aggregated[0].keys()}
+                    elif import_type == "allocation":
+                        # Allocation spreadsheets often repeat a project title or mentor
+                        # only on the first row of a team's member block. Carry those values
+                        # down and create exactly one allocation row per project title.
+                        source_rows = json.loads(job.payload)
+                        grouped_allocations = {}
+                        active_title = ""
+                        active_mentor = ""
+                        for source in source_rows:
+                            title_value = str(source.get(mapping.get("team_name", ""), "") or "").strip()
+                            mentor_value = str(source.get(mapping.get("mentor", ""), "") or "").strip()
+                            if title_value and title_value.casefold() != active_title.casefold():
+                                active_title = title_value
+                                active_mentor = ""
+                            if mentor_value:
+                                active_mentor = mentor_value
+                            if not active_title:
+                                continue
+                            group_key = active_title.casefold()
+                            current = grouped_allocations.setdefault(group_key, {
+                                "team_name": active_title,
+                                "mentor": active_mentor,
+                                "team_domain": "",
+                                "mentor_domain": "",
+                                "alt_domains": "",
+                                "experience": "",
+                                "similarity_score": "",
+                                "reason": "",
+                            })
+                            if active_mentor:
+                                if current["mentor"] and current["mentor"].casefold() != active_mentor.casefold():
+                                    raise ValueError(
+                                        "Project '" + active_title +
+                                        "' has more than one assigned mentor in the file. Keep one mentor per project."
+                                    )
+                                current["mentor"] = active_mentor
+                            for optional_field in ("team_domain", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"):
+                                source_column = mapping.get(optional_field, "")
+                                value = str(source.get(source_column, "") or "").strip() if source_column else ""
+                                if value and not current[optional_field]:
+                                    current[optional_field] = value
+                        if not grouped_allocations:
+                            error = "No project/team rows found. Map Project Title or Team Name and Assigned Mentor."
+                        else:
+                            aggregated = list(grouped_allocations.values())
+                            job.payload = json.dumps(aggregated, ensure_ascii=False)
+                            job.total_rows = len(aggregated)
+                            mapping = {field: field for field in aggregated[0].keys()}
                     if not error:
                         job.mapping = json.dumps(mapping, ensure_ascii=False)
                         job.status = "queued"
@@ -8098,6 +8150,11 @@ def dynamic_csv_import(request, import_type):
         "row_errors": row_errors[:20],
         "job_id": job_id,
         "job_info": job_info,
+        "back_url": (
+            "coordinator_upload_choice" if import_type == "team"
+            else "coordinator_allocation_upload_choice" if import_type == "allocation"
+            else "coordinator_dashboard"
+        ),
     })
 
 
