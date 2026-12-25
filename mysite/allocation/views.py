@@ -7597,85 +7597,87 @@ def dynamic_csv_import(request, import_type):
                         for row_number, row in enumerate(state["rows"], start=2):
                             values = {field: str(row.get(column, "") or "").strip() for field, column in mapping.items() if column}
                             try:
-                                if import_type == "student":
-                                    sid = values["student_id"]
-                                    if not sid or not values["name"] or not values["clas"]:
-                                        raise ValueError("Student ID, name and class are required.")
-                                    cgpa = float(values["cgpa"])
-                                    if not 0 <= cgpa <= 10:
-                                        raise ValueError("CGPA must be between 0 and 10.")
-                                    Student.objects.update_or_create(
-                                        student_id=sid,
-                                        defaults={"name": values["name"], "cgpa": cgpa, "clas": values["clas"]},
-                                    )
-                                    Stu_Login.objects.update_or_create(
-                                        username=sid,
-                                        defaults={"password": values.get("password") or sid},
-                                    )
-                                elif import_type == "mentor":
-                                    username = values["username"]
-                                    if not username or not values["name"] or not values["primary_domain"]:
-                                        raise ValueError("Username, name and primary domain are required.")
-                                    experience = int(float(values["experience"]))
-                                    if experience < 0:
-                                        raise ValueError("Experience cannot be negative.")
-                                    Mentor.objects.update_or_create(
-                                        username=username,
-                                        defaults={
-                                            "name": values["name"],
-                                            "primary_domain": values["primary_domain"],
-                                            "experience": experience,
-                                            "alternative_domains": values.get("alternative_domains") or None,
-                                        },
-                                    )
-                                    Mentor_Login.objects.update_or_create(
-                                        username=username,
-                                        defaults={"name": values["name"], "password": values.get("password") or username},
-                                    )
-                                elif import_type == "hod":
-                                    username = values["username"]
-                                    if not username or not values["name"]:
-                                        raise ValueError("Username and name are required.")
-                                    HOD.objects.update_or_create(
-                                        username=username,
-                                        defaults={
-                                            "name": values["name"],
-                                            "department": values.get("department") or "CSE",
-                                            "email": values.get("email") or None,
-                                            "phone": values.get("phone") or None,
-                                        },
-                                    )
-                                    HOD_Login.objects.update_or_create(
-                                        username=username,
-                                        defaults={"name": values["name"], "password": values.get("password") or username},
-                                    )
-                                else:
-                                    team_name = values["team_name"]
-                                    mentor_value = values["mentor"]
-                                    if not team_name or not mentor_value:
-                                        raise ValueError("Team and mentor are required.")
-                                    team = Team.objects.filter(project_title__iexact=team_name).first()
-                                    mentor = Mentor.objects.filter(username__iexact=mentor_value).first()
-                                    if not mentor:
-                                        mentor = Mentor.objects.filter(name__iexact=mentor_value).first()
-                                    if not team:
-                                        raise ValueError("Team not found in the database.")
-                                    if not mentor:
-                                        raise ValueError("Mentor not found; use an existing mentor name or username.")
-                                    score = float(values.get("similarity_score") or 0)
-                                    AllocationResult.objects.update_or_create(
-                                        team_name=team.project_title,
-                                        defaults={
-                                            "team_domain": values.get("team_domain") or team.domain or "",
-                                            "mentor_name": mentor.name,
-                                            "mentor_domain": values.get("mentor_domain") or mentor.primary_domain,
-                                            "alt_domains": values.get("alt_domains") or mentor.alternative_domains or "",
-                                            "experience": values.get("experience") or str(mentor.experience),
-                                            "similarity_score": score,
-                                            "reason": values.get("reason") or "Imported existing allocation",
-                                        },
-                                    )
-                                imported += 1
+                                with transaction.atomic():
+                                    if import_type == "student":
+                                        sid = values["student_id"]
+                                        if not sid or not values["name"] or not values["clas"]:
+                                            raise ValueError("Student ID, name and class are required.")
+                                        cgpa = float(values["cgpa"])
+                                        if not 0 <= cgpa <= 10:
+                                            raise ValueError("CGPA must be between 0 and 10.")
+                                        Student.objects.update_or_create(
+                                            student_id=sid,
+                                            defaults={"name": values["name"], "cgpa": cgpa, "clas": values["clas"]},
+                                        )
+                                        Stu_Login.objects.update_or_create(
+                                            username=sid,
+                                            defaults={"password": values.get("password") or sid},
+                                        )
+                                    elif import_type == "mentor":
+                                        username = values["username"]
+                                        if not username or not values["name"] or not values["primary_domain"]:
+                                            raise ValueError("Username, name and primary domain are required.")
+                                        experience = int(float(values["experience"]))
+                                        if experience < 0:
+                                            raise ValueError("Experience cannot be negative.")
+                                        Mentor.objects.update_or_create(
+                                            username=username,
+                                            defaults={
+                                                "name": values["name"],
+                                                "primary_domain": values["primary_domain"],
+                                                "experience": experience,
+                                                "alternative_domains": values.get("alternative_domains") or None,
+                                            },
+                                        )
+                                        Mentor_Login.objects.update_or_create(
+                                            username=username,
+                                            defaults={"name": values["name"], "password": values.get("password") or username},
+                                        )
+                                    elif import_type == "hod":
+                                        username = values["username"]
+                                        if not username or not values["name"]:
+                                            raise ValueError("Username and name are required.")
+                                        HOD.objects.update_or_create(
+                                            username=username,
+                                            defaults={
+                                                "name": values["name"],
+                                                "department": values.get("department") or "CSE",
+                                                "email": values.get("email") or None,
+                                                "phone": values.get("phone") or None,
+                                            },
+                                        )
+                                        HOD_Login.objects.update_or_create(
+                                            username=username,
+                                            defaults={"name": values["name"], "password": values.get("password") or username},
+                                        )
+                                    else:
+                                        team_name = values["team_name"]
+                                        mentor_value = values["mentor"]
+                                        if not team_name or not mentor_value:
+                                            raise ValueError("Team and mentor are required.")
+                                        team = Team.objects.filter(project_title__iexact=team_name).first()
+                                        mentor = Mentor.objects.filter(username__iexact=mentor_value).first()
+                                        if not mentor:
+                                            mentor = Mentor.objects.filter(name__iexact=mentor_value).first()
+                                        if not team:
+                                            raise ValueError("Team not found in the database.")
+                                        if not mentor:
+                                            raise ValueError("Mentor not found; use an existing mentor name or username.")
+                                        score = float(values.get("similarity_score") or 0)
+                                        AllocationResult.objects.update_or_create(
+                                            team_name=team.project_title,
+                                            defaults={
+                                                "team_domain": values.get("team_domain") or team.domain or "",
+                                                "mentor_name": mentor.name,
+                                                "mentor_domain": values.get("mentor_domain") or mentor.primary_domain,
+                                                "alt_domains": values.get("alt_domains") or mentor.alternative_domains or "",
+                                                "experience": values.get("experience") or str(mentor.experience),
+                                                "similarity_score": score,
+                                                "reason": values.get("reason") or "Imported existing allocation",
+                                            },
+                                        )
+                                    imported += 1
+    
                             except Exception as exc:
                                 skipped += 1
                                 row_errors.append("Row " + str(row_number) + ": " + str(exc))
