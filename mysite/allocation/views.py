@@ -7,7 +7,6 @@ from django.http import JsonResponse # type: ignore
 from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login
 from django.conf import settings # type: ignore
 from .train import allocate_mentors_ml
-from django.http import JsonResponse # type: ignore
 from django.views.decorators.csrf import csrf_exempt # type: ignore
 from docx import Document # type: ignore
 from django.http import FileResponse, Http404
@@ -382,13 +381,10 @@ def hod_dashboard(request):
 # views.py - Complete HOD Dashboard Views (Add these to your existing views.py)
 
 import json
-from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse, HttpResponse
-from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_http_methods
 from django.db.models import Q, Count, Avg
-from django.utils import timezone
 from django.db import transaction
 
 from .models import (
@@ -1549,9 +1545,6 @@ def hod_search(request):
 import csv
 import io
 import pandas as pd
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib import messages
-from django.utils import timezone
 from django.http import HttpResponse
 from .models import (
     Student, Stu_Login, 
@@ -2275,9 +2268,7 @@ def calculate_team_possibilities(student_class):
     }
 
 
-import json
 from django.http import JsonResponse
-from django.shortcuts import render
 
 def create_team(request):
     student_class = request.session.get("student_class")
@@ -2517,10 +2508,6 @@ def add_men(request):
     }
     return render(request, "mentor/add_men.html", context)
 
-import json
-from django.shortcuts import render
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 
 from .models import Team, Mentor, AllocationResult
 
@@ -2698,7 +2685,6 @@ def save_allocations(request):
 from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.db.models import Avg
-from .models import Team, Mentor, AllocationResult
 
 @login_required
 def student_result_view(request):
@@ -2786,9 +2772,6 @@ def mentor_result_view(request):
 
 # views.py
 
-from django.shortcuts import render, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.db.models import Avg
 from django.conf import settings
 from .models import Team, Mentor, AllocationResult, Stu_Login, Mentor_Login
 
@@ -3059,19 +3042,11 @@ def serve_pdf(request, team_name, pdf_type):
 
     return redirect(doc.file_url)
 
-import json
 import os
-from django.http import JsonResponse
-from django.shortcuts import render
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
-from django.conf import settings
 
 from .models import AllocationResult, ProjectFile, ProjectRemarks, ZerothReviewRemark, Annotation
 
-import json
-from django.http import JsonResponse
-from django.shortcuts import render
 from .models import ZerothReviewRemark, AllocationResult, ProjectFile
 
 def zero_review(request):
@@ -3491,7 +3466,6 @@ def zero_review_legacy(request):
     # === PASTE YOUR ENTIRE OLD zero_review() CODE HERE ===
     pass
 
-from django.http import FileResponse, Http404
 
 def serve_temp_html(request, team, filename):
     html_path = os.path.join(
@@ -3508,15 +3482,9 @@ def serve_temp_html(request, team, filename):
     )
 
 
-import json
-import os
 import requests
 import subprocess
 import re
-from django.http import JsonResponse
-from django.shortcuts import render
-from django.conf import settings
-from .models import ZerothReviewRemark, AllocationResult, ProjectFile
 
 def zero_base(request):
     print("\n🟢 zero_base CALLED")
@@ -4217,11 +4185,6 @@ def mentor_list(request):
     mentors = Mentor.objects.all()
     return render(request, "coordinator/men_list.html", {"mentors": mentors})
 
-from django.http import JsonResponse
-from django.views.decorators.http import require_http_methods
-from django.shortcuts import render, get_object_or_404
-from django.contrib import messages
-import json
 
 @require_http_methods(["GET", "POST"])
 def team_list(request):
@@ -4381,13 +4344,8 @@ def modify_team(request, project_title):
 
 
 
-import io
-import json
 import cloudinary.uploader
 
-from django.shortcuts import render, redirect
-from django.http import JsonResponse
-from django.db import transaction
 
 from allocation.models import ZerothReviewRemark
 from allocation.models import ProjectFile, Team
@@ -4396,11 +4354,8 @@ from allocation.models import ProjectFile, Team
 # ============================================
 # 🔹 Helper Function: Upload to Cloudinary
 # ============================================
-from django.shortcuts import render, redirect
-from django.http import JsonResponse
 from allocation.models import Team, ProjectFile, ZerothReviewRemark,FirstReviewRemark,SecondReviewRemark,ThirdReviewRemark
 import cloudinary
-import json
 
 # -----------------------------
 # Helper: Upload to Cloudinary
@@ -4491,8 +4446,6 @@ def upload_to_cloudinary3(file_obj, file_type, folder_name):
 # -----------------------------
 # View: Student Upload (Zero Review)
 # -----------------------------
-import json
-from django.shortcuts import render, redirect
 from .models import Team, ProjectFile, ZerothReviewRemark, ProjectRemarks
 
 def zero_ma1(request):
@@ -5059,8 +5012,6 @@ def three_ma1(request):
         "highlighted_pdfs": highlighted_pdfs,
     })
 
-import json
-from django.http import JsonResponse
 from .models import ZerothReviewRemark, AllocationResult
 
 def save_zeroth_remark(request):
@@ -5182,17 +5133,9 @@ def save_zeroth_remark(request):
     })
 
 
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-import json
 
 from allocation.models import ZerothReviewRemark, AllocationResult
 
-from django.http import JsonResponse, HttpResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.conf import settings
-import json
-import os
 from datetime import datetime
 from docx import Document
 from docx.shared import Pt
@@ -5975,8 +5918,6 @@ def save_evaluation(request):
 
 
 from django.http import FileResponse, JsonResponse # type: ignore
-import os
-from django.conf import settings
 
 
 try:
@@ -5987,7 +5928,6 @@ except ImportError:
     convert = None
 
 from django.shortcuts import redirect
-from django.http import JsonResponse
 
 def download_docx(request, team_name):
     """
@@ -6035,9 +5975,7 @@ def download_docx(request, team_name):
     return redirect(docx_url)
 
 
-import os
 import pdfkit
-import os
 try:
     import pdfkit
     from docx2pdf import convert
@@ -6045,8 +5983,6 @@ except ImportError:
     pdfkit = None
     convert = None
 from django.http import FileResponse, JsonResponse
-from django.conf import settings
-from docx import Document
 from tempfile import NamedTemporaryFile
 
 def download_pdf(request, team_name):
@@ -6095,27 +6031,14 @@ def download_pdf(request, team_name):
     return redirect(pdf_url)
 
 import os, json, time
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.conf import settings
-from docx import Document
 
 def clean_text(text):
     return text.strip().lower()
 
 
-import json
-import os
 import time
-from django.http import JsonResponse
-from django.conf import settings
-from docx import Document
-from django.views.decorators.csrf import csrf_exempt
 
 
-from django.http import JsonResponse, HttpResponse
-from docx import Document
-from django.conf import settings
 import json, os, io, time, traceback
 
 @csrf_exempt
@@ -6702,9 +6625,6 @@ def save_evaluation_review3(request):
             status=500
         )
 
-from django.views.decorators.csrf import csrf_exempt
-from django.utils import timezone
-import json
 
 @csrf_exempt
 def request_reupload(request):
@@ -6789,10 +6709,7 @@ def request_reupload(request):
         return JsonResponse({"status": "fail", "message": str(e)}, status=500)
 
 
-import json
 import traceback
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 
 
 @csrf_exempt
