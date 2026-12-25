@@ -2661,6 +2661,11 @@ def save_allocations(request):
             if len(team_matches) != 1:
                 errors.append(f"Row {index}: team '{team_value}' was not found or is ambiguous.")
                 continue
+            if not team_matches[0].leader_id or not team_matches[0].members or not team_matches[0].member_names:
+                errors.append(
+                    f"Row {index}: team '{team_value}' has no complete roster. Upload its leader and members first."
+                )
+                continue
 
             mentor_matches = list(
                 Mentor.objects.filter(username__iexact=mentor_value) |
@@ -7638,6 +7643,10 @@ def _apply_dynamic_import_row(import_type, values):
             raise ValueError("Mentor value matches multiple records. Use the unique staff username.")
 
         team = teams[0]
+        if not team.leader_id or not team.members or not team.member_names:
+            raise ValueError(
+                "Team roster is incomplete. Upload the team roster with leader and member details before allocating a mentor."
+            )
         mentor = next(iter(unique_mentors.values()))
         current_allocation = AllocationResult.objects.filter(team_name=team.project_title).first()
         if import_type == "allocation_new" and current_allocation:
@@ -7729,8 +7738,8 @@ def dynamic_csv_import(request, import_type):
             "fields": ["team_name", "mentor", "team_domain", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"],
             "required": ["team_name", "mentor"],
             "aliases": {
-                "team_name": ["team", "team name", "project", "project name", "project title", "title"],
-                "mentor": ["mentor", "mentor name", "staff", "staff name", "faculty", "faculty name", "mentor username", "mentor id", "mentor code", "allocated mentor", "assigned mentor", "staff id", "employee id"],
+                "team_name": ["team", "team name", "project", "project name", "project title", "project title/name", "project topic", "title"],
+                "mentor": ["mentor", "mentor name", "staff", "staff name", "faculty", "faculty name", "mentor username", "mentor id", "mentor code", "allocated mentor", "assigned mentor", "allotted mentor", "mentor allotted", "allocated faculty", "assigned faculty", "faculty assigned", "guide name", "staff id", "employee id"],
                 "team_domain": ["team domain", "project domain", "domain"],
                 "mentor_domain": ["mentor domain", "specialization", "specialisation"],
                 "alt_domains": ["alternative domains", "other domains", "alt domains"],
