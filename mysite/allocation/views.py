@@ -2516,115 +2516,19 @@ from .models import Team, Mentor, AllocationResult
 
 
 def allocate_view(request):
-    # ---------------------
-    # Fetch teams from DB
-    # ---------------------
-    teams_qs = Team.objects.all()
-    teams = [{"id": t.id, "name": t.project_title, "domain": t.domain} for t in teams_qs]
-    print("✅ Teams fetched from DB:", teams)
+    """
+    Run ML allocation, then deliberately refresh the database connection before
+    persisting results. TiDB/Render can close an idle MySQL socket while the
+    CPU-heavy ML calculation is running.
+    """
+    from django.db import close_old_connections, transaction
 
-    if not teams:
-        return render(request, "coordinator/men_team_result.html", {
-            "allocations": [],
-            "teams_data": [],
-            "mentors_data": [],
-            "avg_similarity": 0,
-            "error": "No teams available."
-        })
-
-    # ---------------------
-    # Fetch mentors from DB
-    # ---------------------
-    mentors_qs = Mentor.objects.all()
-    mentors = []
-    mentors_data = []  # For JS autocomplete in template
-    
-    for m in mentors_qs:
-        alt_list = [d.strip() for d in m.alternative_domains.split(",")] if m.alternative_domains else []
-        
-        mentors.append({
-            "id": m.id,
-            "domain": m.primary_domain,
-            "name": m.name,
-            "experience": "Expert" if m.experience >= 4 else "Beginner",
-            "alt_domains": alt_list
-        })
-        
-        mentors_data.append({
-            "id": m.id,
-            "name": m.name,
-            "domain": m.primary_domain,
-            "alt_domains": json.dumps(alt_list)
-        })
-    
-    print("✅ Mentors fetched from DB:", mentors)
-
-    if not mentors:
-        # Do not hide existing teams just because the mentor roster is not uploaded yet.
-        teams_data = [{
-            "id": t.id, "name": t.project_title, "domain": t.domain,
-            "member_names": t.member_names or "", "members": t.members or "",
-            "leader_id": t.leader_id or "",
-        } for t in teams_qs]
-        return render(request, "coordinator/men_team_result.html", {
-            "allocations": [], "teams_data": teams_data, "mentors_data": [],
-            "avg_similarity": 0,
-            "error": "No mentor/guide records are available yet. Upload the mentor roster to enable manual or ML allocation.",
-            "mentors_missing": True,
-        })
-
-    # ---------------------
-    # ML Allocation
-    # ---------------------
-    allocations_df = allocate_mentors_ml(teams, mentors)
-    print("✅ Allocations DataFrame:\n", allocations_df)
-
-    # ---------------------
-    # Rename columns for template & DB
-    # ---------------------
-    allocations_df.rename(columns={
-        "Team": "team_name",
-        "Team Domain": "team_domain",
-        "Mentor": "mentor_name",
-        "Mentor Domain": "mentor_domain",
-        "Mentor Alt Domains": "alt_domains",
-        "Experience": "experience",
-        "Similarity Score": "similarity_score",
-        "Reason": "reason"
-    }, inplace=True)
-
-    # Convert alt_domains to comma-separated strings
-    allocations_df["alt_domains"] = allocations_df["alt_domains"].fillna("").apply(
-        lambda x: x if isinstance(x, str) else ", ".join(x)
-    )
-
-    # Calculate average similarity
-    avg_similarity = round(allocations_df["similarity_score"].mean(), 1) if not allocations_df.empty else 0
-
-    # ---------------------
-    # Save allocations to DB
-    # ---------------------
-    for _, row in allocations_df.iterrows():
-        AllocationResult.objects.update_or_create(
-            team_name=row["team_name"],
-            defaults={
-                "team_domain": row["team_domain"],
-                "mentor_name": row["mentor_name"],
-                "mentor_domain": row["mentor_domain"],
-                "alt_domains": row["alt_domains"],
-                "experience": row["experience"],
-                "similarity_score": row["similarity_score"],
-                "reason": row["reason"]
-            }
-        )
-
-    # ---------------------
-    # Prepare template data
-    # ---------------------
-    allocations = allocations_df.to_dict(orient="records")
-    print("✅ Allocations list for template:", allocations)
-
-    # Teams data for JS autocomplete
+    # Read all input data up front so no lazy QuerySet is evaluated after ML work.
+    teams_qs = list(Team.objects.all())
+    teams = [
+        {"id": t.id, "name": t.project_title, "domain": t.domain}
+        for t in teams_qs
+    ]
     teams_data = [{
         "id": t.id,
         "name": t.project_title,
@@ -2634,6 +2538,130 @@ def allocate_view(request):
         "leader_id": t.leader_id or "",
     } for t in teams_qs]
 
+    if not teams:
+        return render(request, "coordinator/men_team_result.html", {
+            "allocations": [], "teams_data": [], "mentors_data": [],
+            "avg_similarity": 0, "error": "No teams available."
+        })
+
+    mentors_qs = list(Mentor.objects.all())
+    mentors = []
+    mentors_data = []
+    for mentor in mentors_qs:
+        alt_list = [
+            domain.strip()
+            for domain in (mentor.alternative_domains or "").split(",")
+            if domain.strip()
+        ]
+        mentors.append({
+            "id": mentor.id,
+            "domain": mentor.primary_domain,
+            "name": mentor.name,
+            "experience": "Expert" if mentor.experience >= 4 else "Beginner",
+            "alt_domains": alt_list,
+        })
+        mentors_data.append({
+            "id": mentor.id,
+            "name": mentor.name,
+            "domain": mentor.primary_domain,
+            "alt_domains": json.dumps(alt_list),
+        })
+
+    if not mentors:
+        return render(request, "coordinator/men_team_result.html", {
+            "allocations": [], "teams_data": teams_data, "mentors_data": [],
+            "avg_similarity": 0,
+            "error": "No mentor/guide records are available yet. Upload the mentor roster to enable manual or ML allocation.",
+            "mentors_missing": True,
+        })
+
+    # The ML step may take long enough for the database server to close an idle
+    # connection. Close it before computation and reopen a fresh one for saving.
+    close_old_connections()
+    allocations_df = allocate_mentors_ml(teams, mentors)
+
+    if allocations_df is None or allocations_df.empty:
+        close_old_connections()
+        return render(request, "coordinator/men_team_result.html", {
+            "allocations": [], "teams_data": teams_data,
+            "mentors_data": mentors_data, "avg_similarity": 0,
+            "error": "The allocation engine did not return any allocations."
+        })
+
+    allocations_df = allocations_df.copy()
+    allocations_df.rename(columns={
+        "Team": "team_name",
+        "Team Domain": "team_domain",
+        "Mentor": "mentor_name",
+        "Mentor Domain": "mentor_domain",
+        "Mentor Alt Domains": "alt_domains",
+        "Experience": "experience",
+        "Similarity Score": "similarity_score",
+        "Reason": "reason",
+    }, inplace=True)
+
+    required_columns = [
+        "team_name", "team_domain", "mentor_name", "mentor_domain",
+        "alt_domains", "experience", "similarity_score", "reason",
+    ]
+    missing_columns = [column for column in required_columns if column not in allocations_df.columns]
+    if missing_columns:
+        close_old_connections()
+        raise ValueError(
+            "Allocation engine returned incomplete data: " + ", ".join(missing_columns)
+        )
+
+    allocations_df["alt_domains"] = allocations_df["alt_domains"].fillna("").apply(
+        lambda value: value if isinstance(value, str) else ", ".join(value)
+    )
+    allocations_df["similarity_score"] = allocations_df["similarity_score"].fillna(0).astype(float)
+    avg_similarity = round(allocations_df["similarity_score"].mean(), 1)
+
+    # Reconnect after ML and use bulk writes. update_or_create() performed
+    # multiple round trips per team and was fragile on a dropped TiDB connection.
+    close_old_connections()
+    existing_by_name = {}
+    existing_rows = AllocationResult.objects.filter(
+        team_name__in=allocations_df["team_name"].astype(str).tolist()
+    ).order_by("id")
+    for existing in existing_rows:
+        existing_by_name.setdefault(existing.team_name, existing)
+
+    to_update = []
+    to_create = []
+    for row in allocations_df[required_columns].to_dict(orient="records"):
+        team_name = str(row["team_name"])
+        values = {
+            "team_domain": str(row["team_domain"] or ""),
+            "mentor_name": str(row["mentor_name"] or ""),
+            "mentor_domain": str(row["mentor_domain"] or ""),
+            "alt_domains": str(row["alt_domains"] or ""),
+            "experience": str(row["experience"] or ""),
+            "similarity_score": float(row["similarity_score"] or 0),
+            "reason": str(row["reason"] or ""),
+        }
+        existing = existing_by_name.get(team_name)
+        if existing:
+            for field, value in values.items():
+                setattr(existing, field, value)
+            to_update.append(existing)
+        else:
+            to_create.append(AllocationResult(team_name=team_name, **values))
+
+    close_old_connections()
+    with transaction.atomic():
+        if to_update:
+            AllocationResult.objects.bulk_update(
+                to_update,
+                ["team_domain", "mentor_name", "mentor_domain", "alt_domains",
+                 "experience", "similarity_score", "reason"],
+                batch_size=100,
+            )
+        if to_create:
+            AllocationResult.objects.bulk_create(to_create, batch_size=100)
+
+    allocations = allocations_df[required_columns].to_dict(orient="records")
+    close_old_connections()
     return render(request, "coordinator/men_team_result.html", {
         "allocations": allocations,
         "teams_data": teams_data,
