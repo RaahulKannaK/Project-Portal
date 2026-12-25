@@ -7583,8 +7583,8 @@ def _apply_dynamic_import_row(import_type, values):
         member_names = (values.get("member_names") or "").strip()
         if not title or not leader_id or not members or not member_names:
             raise ValueError("Project title, team leader, member IDs and member names are required.")
-        if len(title) > 100:
-            raise ValueError("Project title exceeds the 100-character limit.")
+        if len(title) > 255:
+            raise ValueError("Project title exceeds the 255-character limit.")
         matches = list(Team.objects.filter(project_title__iexact=title)[:2])
         if len(matches) > 1:
             raise ValueError("Multiple teams already use this project title; resolve duplicates first.")
