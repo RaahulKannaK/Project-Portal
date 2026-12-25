@@ -641,7 +641,12 @@
       <div class="alert alert-info mx-3 mt-3 mb-0" style="border-radius:12px;border:1px solid #cfe7dc;background:#edf8f2;color:#174b3b;">
         <strong>Team-first workflow:</strong> Manual and file-based mentor allocation use the saved Team records. Upload each project roster first so the project title, leader registration number and all member details are stored. Then select that project and assign an existing mentor.
         <a href="{% url 'coordinator_upload_choice' %}" class="fw-bold ms-1" style="color:#075e48;">Upload team roster →</a>
-        {% if not teams_data %}<div class="mt-2 fw-semibold text-danger">No teams are available yet. Upload the team roster before adding mentor allocations.</div>{% endif %}
+        {% if not teams_data %}<div class="mt-2 fw-semibold text-danger">No teams are available yet. Upload the team roster before adding mentor allocations.</div>{% else %}<div class="mt-2 small fw-semibold">{{ teams_data|length }} saved teams are available for allocation.</div>{% endif %}
+        {% if mentors_missing %}<div class="mt-3 p-3 rounded-3" style="background:#fff7e6;border:1px solid #f2d49a;color:#684b12;">
+          <strong>No mentor/guide records have been uploaded yet.</strong>
+          <div class="small mt-1 mb-2">Your teams are saved and ready. Upload the mentor roster next; then mentor names will appear in the allocation selector and ML allocation can run.</div>
+          <a href="{% url 'upload_mentor_csv' %}" class="btn btn-sm btn-save" style="text-decoration:none;">Upload Mentor / Guide Roster →</a>
+        </div>{% endif %}
       </div>
       <div class="table-responsive">
         <table class="edit-table" id="editTable">
