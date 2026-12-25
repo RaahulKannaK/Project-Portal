@@ -7559,23 +7559,44 @@ def _apply_dynamic_import_row(import_type, values):
                 login.password = values["password"]
                 login.save(update_fields=["password"])
     elif import_type == "mentor":
-        username = values["username"]
-        if not username or not values["name"] or not values["primary_domain"]:
-            raise ValueError("Username, name and primary domain are required.")
-        experience = int(float(values["experience"]))
+        mentor_name = (values.get("name") or "").strip()
+        if not mentor_name:
+            raise ValueError("Mentor name is required.")
+
+        # Staff IDs are generated sequentially when the uploaded sheet has no
+        # username / employee-ID column. Existing generated IDs are respected,
+        # so later uploads continue from the next available number.
+        username = (values.get("username") or "").strip()
+        if not username:
+            used_numbers = []
+            for existing_username in list(Mentor.objects.values_list("username", flat=True)) + list(Mentor_Login.objects.values_list("username", flat=True)):
+                try:
+                    number = int(str(existing_username).strip())
+                    if number >= 10001:
+                        used_numbers.append(number)
+                except (TypeError, ValueError):
+                    continue
+            next_number = max(used_numbers, default=10000) + 1
+            while Mentor.objects.filter(username=str(next_number)).exists() or Mentor_Login.objects.filter(username=str(next_number)).exists():
+                next_number += 1
+            username = str(next_number)
+
+        experience_value = (values.get("experience") or "").strip()
+        experience = int(float(experience_value)) if experience_value else 0
         if experience < 0:
             raise ValueError("Experience cannot be negative.")
+
         Mentor.objects.update_or_create(
             username=username,
             defaults={
-                "name": values["name"], "primary_domain": values["primary_domain"],
+                "name": mentor_name, "primary_domain": (values.get("primary_domain") or "").strip(),
                 "experience": experience,
-                "alternative_domains": values.get("alternative_domains") or None,
+                "alternative_domains": (values.get("alternative_domains") or "").strip() or None,
             },
         )
         Mentor_Login.objects.update_or_create(
             username=username,
-            defaults={"name": values["name"], "password": values.get("password") or username},
+            defaults={"name": mentor_name, "password": values.get("password") or username},
         )
     elif import_type == "hod":
         username = values["username"]
@@ -7709,7 +7730,7 @@ def dynamic_csv_import(request, import_type):
         "mentor": {
             "label": "Mentors",
             "fields": ["username", "name", "primary_domain", "experience", "alternative_domains", "password"],
-            "required": ["username", "name", "primary_domain", "experience"],
+            "required": ["name"],
             "aliases": {
                 "username": ["username", "staff id", "staff code", "employee id", "faculty id", "email", "user id"],
                 "name": ["name", "mentor name", "staff name", "faculty name", "full name"],
