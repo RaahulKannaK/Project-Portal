@@ -4,7 +4,7 @@ from django.shortcuts import render,get_object_or_404, redirect # type: ignore
 from django.contrib import messages # type: ignore
 from django.contrib.auth import logout # type: ignore
 from django.http import JsonResponse # type: ignore
-from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login
+from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login,ImportJob
 from django.conf import settings # type: ignore
 from .train import allocate_mentors_ml
 from django.views.decorators.csrf import csrf_exempt # type: ignore
@@ -7452,6 +7452,124 @@ def hod_export_csv(request):
 # map their columns, preview the data, and then import.
 # ============================================================
 
+
+def _apply_dynamic_import_row(import_type, values):
+    """Validate and persist one mapped import row."""
+    if import_type == "student":
+        sid = values.get("student_id", "").strip()
+        student_name = values.get("name", "").strip()
+        if not sid and not student_name:
+            raise ValueError("Provide a registration / roll number or student name.")
+        student = Student.objects.filter(student_id=sid).first() if sid else None
+        if not sid:
+            matches = Student.objects.filter(name__iexact=student_name)
+            count = matches.count()
+            if count == 1:
+                student = matches.first()
+            elif count > 1:
+                raise ValueError("This name matches multiple students. Include the registration number.")
+            else:
+                raise ValueError("Student not found. A registration number is required to create a student.")
+        if student is None:
+            if not sid or not student_name:
+                raise ValueError("New students require both registration number and name.")
+            raw_cgpa = values.get("cgpa", "").strip()
+            cgpa = float(raw_cgpa) if raw_cgpa else 0
+            if not 0 <= cgpa <= 10:
+                raise ValueError("CGPA must be between 0 and 10.")
+            Student.objects.create(
+                student_id=sid, name=student_name, cgpa=cgpa,
+                clas=values.get("clas", "").strip(),
+            )
+            Stu_Login.objects.get_or_create(
+                username=sid, defaults={"password": values.get("password") or sid},
+            )
+        else:
+            changed = []
+            if student_name:
+                student.name = student_name
+                changed.append("name")
+            raw_cgpa = values.get("cgpa", "").strip()
+            if raw_cgpa:
+                cgpa = float(raw_cgpa)
+                if not 0 <= cgpa <= 10:
+                    raise ValueError("CGPA must be between 0 and 10.")
+                student.cgpa = cgpa
+                changed.append("cgpa")
+            class_value = values.get("clas", "").strip()
+            if class_value:
+                student.clas = class_value
+                changed.append("clas")
+            if changed:
+                student.save(update_fields=changed)
+            login, created = Stu_Login.objects.get_or_create(
+                username=student.student_id,
+                defaults={"password": values.get("password") or student.student_id},
+            )
+            if values.get("password") and not created:
+                login.password = values["password"]
+                login.save(update_fields=["password"])
+    elif import_type == "mentor":
+        username = values["username"]
+        if not username or not values["name"] or not values["primary_domain"]:
+            raise ValueError("Username, name and primary domain are required.")
+        experience = int(float(values["experience"]))
+        if experience < 0:
+            raise ValueError("Experience cannot be negative.")
+        Mentor.objects.update_or_create(
+            username=username,
+            defaults={
+                "name": values["name"], "primary_domain": values["primary_domain"],
+                "experience": experience,
+                "alternative_domains": values.get("alternative_domains") or None,
+            },
+        )
+        Mentor_Login.objects.update_or_create(
+            username=username,
+            defaults={"name": values["name"], "password": values.get("password") or username},
+        )
+    elif import_type == "hod":
+        username = values["username"]
+        if not username or not values["name"]:
+            raise ValueError("Username and name are required.")
+        HOD.objects.update_or_create(
+            username=username,
+            defaults={
+                "name": values["name"], "department": values.get("department") or "CSE",
+                "email": values.get("email") or None, "phone": values.get("phone") or None,
+            },
+        )
+        HOD_Login.objects.update_or_create(
+            username=username,
+            defaults={"name": values["name"], "password": values.get("password") or username},
+        )
+    else:
+        team_name = values["team_name"]
+        mentor_value = values["mentor"]
+        if not team_name or not mentor_value:
+            raise ValueError("Team and mentor are required.")
+        team = Team.objects.filter(project_title__iexact=team_name).first()
+        mentor = Mentor.objects.filter(username__iexact=mentor_value).first()
+        if not mentor:
+            mentor = Mentor.objects.filter(name__iexact=mentor_value).first()
+        if not team:
+            raise ValueError("Team not found in the database.")
+        if not mentor:
+            raise ValueError("Mentor not found; use an existing mentor name or username.")
+        score = float(values.get("similarity_score") or 0)
+        AllocationResult.objects.update_or_create(
+            team_name=team.project_title,
+            defaults={
+                "team_domain": values.get("team_domain") or team.domain or "",
+                "mentor_name": mentor.name,
+                "mentor_domain": values.get("mentor_domain") or mentor.primary_domain,
+                "alt_domains": values.get("alt_domains") or mentor.alternative_domains or "",
+                "experience": values.get("experience") or str(mentor.experience),
+                "similarity_score": score,
+                "reason": values.get("reason") or "Imported existing allocation",
+            },
+        )
+
 def dynamic_csv_import(request, import_type):
     import csv
     import io
@@ -7697,157 +7815,79 @@ def dynamic_csv_import(request, import_type):
         elif action == "import":
             mapping = state.get("mapping", {})
             identity_options = config.get("required_any", [])
-            has_identity = not identity_options or any(mapping.get(field) for field in identity_options)
-            if not state.get("rows") or not all(mapping.get(x) for x in config["required"]) or not has_identity:
-                error = "Please upload a CSV or XLSX file and map the required identity columns first."
+            has_identity = not identity_options or any(mapping.get(x) for x in identity_options)
+            rows = state.get("rows", [])
+            if not rows or not all(mapping.get(x) for x in config["required"]) or not has_identity:
+                error = "Please upload a file and map the required identity columns first."
             else:
-                try:
-                    with transaction.atomic():
-                        for row_number, row in enumerate(state["rows"], start=2):
-                            values = {field: str(row.get(column, "") or "").strip() for field, column in mapping.items() if column}
-                            try:
-                                with transaction.atomic():
-                                    if import_type == "student":
-                                        sid = values.get("student_id", "").strip()
-                                        student_name = values.get("name", "").strip()
-                                        if not sid and not student_name:
-                                            raise ValueError("Provide a registration / roll number or student name to match this row.")
+                job = ImportJob.objects.create(
+                    import_type=import_type,
+                    created_by=str(request.session.get("coordinator_id")),
+                    payload=json.dumps(rows, ensure_ascii=False),
+                    mapping=json.dumps(mapping, ensure_ascii=False),
+                    total_rows=len(rows),
+                    status="queued",
+                )
+                state["step"] = "processing"
+                state["job_id"] = job.pk
+                state.pop("rows", None)
+                request.session[session_key] = {k: v for k, v in state.items() if k != "rows"}
+                request.session.modified = True
+                if rows_path and os.path.isfile(rows_path):
+                    try:
+                        os.remove(rows_path)
+                    except OSError:
+                        pass
 
-                                        student = None
-                                        if sid:
-                                            student = Student.objects.filter(student_id=sid).first()
-                                        else:
-                                            name_matches = Student.objects.filter(name__iexact=student_name)
-                                            match_count = name_matches.count()
-                                            if match_count == 1:
-                                                student = name_matches.first()
-                                            elif match_count > 1:
-                                                raise ValueError("This student name matches multiple records. Include the registration / roll number to identify the correct student.")
-                                            else:
-                                                raise ValueError("No existing student has this name. Include the registration / roll number when creating a new student.")
-
-                                        if student is None:
-                                            if not sid or not student_name:
-                                                raise ValueError("To create a new student, both registration / roll number and student name are required.")
-                                            cgpa_value = values.get("cgpa", "").strip()
-                                            if cgpa_value:
-                                                cgpa = float(cgpa_value)
-                                                if not 0 <= cgpa <= 10:
-                                                    raise ValueError("CGPA must be between 0 and 10.")
-                                            else:
-                                                cgpa = 0
-                                            student = Student.objects.create(
-                                                student_id=sid,
-                                                name=student_name,
-                                                cgpa=cgpa,
-                                                clas=values.get("clas", "").strip(),
-                                            )
-                                            Stu_Login.objects.get_or_create(
-                                                username=sid,
-                                                defaults={"password": values.get("password") or sid},
-                                            )
-                                        else:
-                                            update_fields = []
-                                            if student_name:
-                                                student.name = student_name
-                                                update_fields.append("name")
-                                            cgpa_value = values.get("cgpa", "").strip()
-                                            if cgpa_value:
-                                                cgpa = float(cgpa_value)
-                                                if not 0 <= cgpa <= 10:
-                                                    raise ValueError("CGPA must be between 0 and 10.")
-                                                student.cgpa = cgpa
-                                                update_fields.append("cgpa")
-                                            class_value = values.get("clas", "").strip()
-                                            if class_value:
-                                                student.clas = class_value
-                                                update_fields.append("clas")
-                                            if update_fields:
-                                                student.save(update_fields=update_fields)
-                                            login, created = Stu_Login.objects.get_or_create(
-                                                username=student.student_id,
-                                                defaults={"password": values.get("password") or student.student_id},
-                                            )
-                                            if values.get("password") and not created:
-                                                login.password = values["password"]
-                                                login.save(update_fields=["password"])
-                                    elif import_type == "mentor":
-                                        username = values["username"]
-                                        if not username or not values["name"] or not values["primary_domain"]:
-                                            raise ValueError("Username, name and primary domain are required.")
-                                        experience = int(float(values["experience"]))
-                                        if experience < 0:
-                                            raise ValueError("Experience cannot be negative.")
-                                        Mentor.objects.update_or_create(
-                                            username=username,
-                                            defaults={
-                                                "name": values["name"],
-                                                "primary_domain": values["primary_domain"],
-                                                "experience": experience,
-                                                "alternative_domains": values.get("alternative_domains") or None,
-                                            },
-                                        )
-                                        Mentor_Login.objects.update_or_create(
-                                            username=username,
-                                            defaults={"name": values["name"], "password": values.get("password") or username},
-                                        )
-                                    elif import_type == "hod":
-                                        username = values["username"]
-                                        if not username or not values["name"]:
-                                            raise ValueError("Username and name are required.")
-                                        HOD.objects.update_or_create(
-                                            username=username,
-                                            defaults={
-                                                "name": values["name"],
-                                                "department": values.get("department") or "CSE",
-                                                "email": values.get("email") or None,
-                                                "phone": values.get("phone") or None,
-                                            },
-                                        )
-                                        HOD_Login.objects.update_or_create(
-                                            username=username,
-                                            defaults={"name": values["name"], "password": values.get("password") or username},
-                                        )
-                                    else:
-                                        team_name = values["team_name"]
-                                        mentor_value = values["mentor"]
-                                        if not team_name or not mentor_value:
-                                            raise ValueError("Team and mentor are required.")
-                                        team = Team.objects.filter(project_title__iexact=team_name).first()
-                                        mentor = Mentor.objects.filter(username__iexact=mentor_value).first()
-                                        if not mentor:
-                                            mentor = Mentor.objects.filter(name__iexact=mentor_value).first()
-                                        if not team:
-                                            raise ValueError("Team not found in the database.")
-                                        if not mentor:
-                                            raise ValueError("Mentor not found; use an existing mentor name or username.")
-                                        score = float(values.get("similarity_score") or 0)
-                                        AllocationResult.objects.update_or_create(
-                                            team_name=team.project_title,
-                                            defaults={
-                                                "team_domain": values.get("team_domain") or team.domain or "",
-                                                "mentor_name": mentor.name,
-                                                "mentor_domain": values.get("mentor_domain") or mentor.primary_domain,
-                                                "alt_domains": values.get("alt_domains") or mentor.alternative_domains or "",
-                                                "experience": values.get("experience") or str(mentor.experience),
-                                                "similarity_score": score,
-                                                "reason": values.get("reason") or "Imported existing allocation",
-                                            },
-                                        )
-                                    imported += 1
-    
-                            except Exception as exc:
-                                skipped += 1
-                                row_errors.append("Row " + str(row_number) + ": " + str(exc))
-                    success = "Imported " + str(imported) + " records."
-                    if rows_path and os.path.isfile(rows_path):
-                        try:
-                            os.remove(rows_path)
-                        except OSError:
-                            pass
-                    request.session.pop(session_key, None)
-                except Exception as exc:
-                    error = "Import was rolled back: " + str(exc)
+        elif action == "process_batch":
+            job_id = request.POST.get("job_id")
+            job = get_object_or_404(
+                ImportJob,
+                pk=job_id,
+                created_by=str(request.session.get("coordinator_id")),
+            )
+            if job.status == "completed":
+                return JsonResponse({
+                    "status": job.status, "done": True, "total": job.total_rows,
+                    "processed": job.next_row, "imported": job.imported,
+                    "skipped": job.skipped, "errors": json.loads(job.errors),
+                })
+            rows = json.loads(job.payload)
+            mapping = json.loads(job.mapping)
+            start_index = job.next_row
+            end_index = min(start_index + 20, job.total_rows)
+            errors = json.loads(job.errors)
+            batch_imported = 0
+            batch_skipped = 0
+            with transaction.atomic():
+                for row_index in range(start_index, end_index):
+                    row = rows[row_index]
+                    values = {
+                        field: str(row.get(column, "") or "").strip()
+                        for field, column in mapping.items() if column
+                    }
+                    try:
+                        with transaction.atomic():
+                            _apply_dynamic_import_row(job.import_type, values)
+                        batch_imported += 1
+                    except Exception as exc:
+                        batch_skipped += 1
+                        if len(errors) < 200:
+                            errors.append("Row " + str(row_index + 2) + ": " + str(exc))
+                job.next_row = end_index
+                job.imported += batch_imported
+                job.skipped += batch_skipped
+                job.errors = json.dumps(errors, ensure_ascii=False)
+                job.status = "completed" if end_index >= job.total_rows else "processing"
+                job.save(update_fields=[
+                    "next_row", "imported", "skipped", "errors", "status", "updated_at",
+                ])
+            return JsonResponse({
+                "status": job.status, "done": job.status == "completed",
+                "total": job.total_rows, "processed": job.next_row,
+                "imported": job.imported, "skipped": job.skipped,
+                "errors": errors[-5:],
+            })
 
     state = request.session.get(session_key, state)
     # Reload row data after fetching the compact session metadata.
