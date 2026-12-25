@@ -7879,9 +7879,16 @@ def dynamic_csv_import(request, import_type):
                 job.skipped += batch_skipped
                 job.errors = json.dumps(errors, ensure_ascii=False)
                 job.status = "completed" if end_index >= job.total_rows else "processing"
-                job.save(update_fields=[
+                update_fields = [
                     "next_row", "imported", "skipped", "errors", "status", "updated_at",
-                ])
+                ]
+                # The detailed source rows are no longer needed after completion.
+                # Keep only the summary and row errors to minimise retained student data.
+                if job.status == "completed":
+                    job.payload = "[]"
+                    job.mapping = "{}"
+                    update_fields.extend(["payload", "mapping"])
+                job.save(update_fields=update_fields)
             return JsonResponse({
                 "status": job.status, "done": job.status == "completed",
                 "total": job.total_rows, "processed": job.next_row,
