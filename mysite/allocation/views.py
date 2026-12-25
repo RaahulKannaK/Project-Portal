@@ -7862,7 +7862,9 @@ def dynamic_csv_import(request, import_type):
             rows = json.loads(job.payload)
             mapping = json.loads(job.mapping)
             start_index = job.next_row
-            end_index = min(start_index + 20, job.total_rows)
+            # TiDB round-trips are comparatively slow on the free web instance.
+            # Keep each synchronous request comfortably below Gunicorn's 30s timeout.
+            end_index = min(start_index + 4, job.total_rows)
             errors = json.loads(job.errors)
             batch_imported = 0
             batch_skipped = 0
