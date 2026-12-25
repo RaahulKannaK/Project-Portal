@@ -7624,7 +7624,11 @@ def dynamic_csv_import(request, import_type):
                     suggestions = {}
                     for field in config["fields"]:
                         aliases = {header_key(x) for x in config["aliases"].get(field, [field])}
-                        suggestions[field] = next((h for h in headers if header_key(h) in aliases), "")
+                        combined_header = "Auto-combined: " + field.replace("_", " ").title()
+                        suggestions[field] = (
+                            combined_header if combined_header in headers
+                            else next((h for h in headers if header_key(h) in aliases), "")
+                        )
                     state = {"headers": headers, "rows": rows, "mapping": suggestions, "file_type": file_type}
                     request.session[session_key] = state
                     request.session.modified = True
