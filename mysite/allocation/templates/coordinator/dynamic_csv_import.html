@@ -42,6 +42,76 @@
       </tbody></table></div>
       <p><strong>{{ preview_table|length }}</strong> sample rows shown. Maximum file size: 1,000 data rows.</p>
       <form method="post" class="d-flex gap-2">{% csrf_token %}<button class="btn btn-success" name="action" value="import">Confirm and import {{ import_label }}</button><button class="btn btn-outline-secondary" name="action" value="cancel">Cancel</button></form>
+    {% elif step == "processing" %}
+      <h5>Import in progress</h5>
+      {% if job_info %}
+        {% if job_info.status == "completed" %}
+          <div class="alert alert-success"><strong>Import completed.</strong> {{ job_info.imported }} records imported and {{ job_info.skipped }} skipped out of {{ job_info.total_rows }} rows.</div>
+          {% if job_info.errors != "[]" %}<div class="alert alert-warning"><strong>Row issues (up to 200 recorded):</strong><pre class="mb-0 text-wrap">{{ job_info.errors }}</pre></div>{% endif %}
+          <a class="btn btn-primary" href="{% url 'coordinator_dashboard' %}">Return to dashboard</a>
+        {% else %}
+          <p class="text-muted">Your upload is saved safely in the database. This page processes small batches so other users can continue using the portal.</p>
+          <div class="progress mb-2" role="progressbar" aria-label="Import progress"><div id="import-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" style="width:{% widthratio job_info.next_row job_info.total_rows 100 %}%"></div></div>
+          <p id="import-progress-text" class="mb-2">{{ job_info.next_row }} of {{ job_info.total_rows }} rows processed.</p>
+          <p id="import-status" class="small text-muted">Please keep this page open. If you leave, you can return to this page to resume.</p>
+          <div id="import-errors" class="small text-danger"></div>
+          <form id="import-batch-form" class="d-none">{% csrf_token %}</form>
+          <button id="import-retry" type="button" class="btn btn-primary d-none">Resume import</button>
+          <script>
+          (function () {
+            const jobId = "{{ job_id|escapejs }}";
+            const form = document.getElementById("import-batch-form");
+            const progressBar = document.getElementById("import-progress-bar");
+            const progressText = document.getElementById("import-progress-text");
+            const statusText = document.getElementById("import-status");
+            const errorBox = document.getElementById("import-errors");
+            const retryButton = document.getElementById("import-retry");
+            let running = false;
+            async function processNextBatch() {
+              if (running) return;
+              running = true;
+              retryButton.classList.add("d-none");
+              statusText.textContent = "Processing the next batch…";
+              const data = new FormData(form);
+              data.append("action", "process_batch");
+              data.append("job_id", jobId);
+              try {
+                const response = await fetch(window.location.href, {
+                  method: "POST",
+                  body: data,
+                  headers: {"X-Requested-With": "XMLHttpRequest"}
+                });
+                if (!response.ok) throw new Error("Server returned HTTP " + response.status);
+                const result = await response.json();
+                const percent = result.total ? Math.round(result.processed * 100 / result.total) : 100;
+                progressBar.style.width = percent + "%";
+                progressText.textContent = result.processed + " of " + result.total +
+                  " rows processed · " + result.imported + " imported · " + result.skipped + " skipped";
+                if (result.errors && result.errors.length) {
+                  errorBox.textContent = result.errors.join(" | ");
+                }
+                running = false;
+                if (result.done) {
+                  statusText.textContent = "All batches completed. Preparing the final report…";
+                  window.location.reload();
+                } else {
+                  window.setTimeout(processNextBatch, 150);
+                }
+              } catch (error) {
+                running = false;
+                statusText.textContent = "The connection was interrupted. Your progress is saved; resume when ready.";
+                errorBox.textContent = error.message;
+                retryButton.classList.remove("d-none");
+              }
+            }
+            retryButton.addEventListener("click", processNextBatch);
+            processNextBatch();
+          })();
+          </script>
+        {% endif %}
+      {% else %}
+        <div class="alert alert-warning">This import job could not be found. Please return to the dashboard and upload the file again.</div>
+      {% endif %}
     {% endif %}
   </div></div>
   <div class="alert alert-info mt-3"><strong>Default login credentials:</strong> Student username and initial password are both the register number. Mentor and HOD usernames come from the mapped ID column; if no password column is mapped, their initial password is their username. Users should change default passwords after first login.</div>
