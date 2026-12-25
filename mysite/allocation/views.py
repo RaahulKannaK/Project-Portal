@@ -7899,6 +7899,12 @@ def dynamic_csv_import(request, import_type):
                 state["rows"] = json.load(rows_file)
         except (OSError, ValueError):
             state["rows"] = []
+    job_info = None
+    job_id = state.get("job_id")
+    if job_id and state.get("step") == "processing":
+        job_info = ImportJob.objects.filter(
+            pk=job_id, created_by=str(request.session.get("coordinator_id"))
+        ).first()
     headers = state.get("headers", [])
     mapping = state.get("mapping", {})
     preview_rows = state.get("rows", [])[:8]
@@ -7926,4 +7932,6 @@ def dynamic_csv_import(request, import_type):
         "imported": imported,
         "skipped": skipped,
         "row_errors": row_errors[:20],
+        "job_id": job_id,
+        "job_info": job_info,
     })
