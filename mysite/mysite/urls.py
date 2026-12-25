@@ -74,7 +74,7 @@ from allocation.views import (
     clean_text, download_docx, download_pdf, serve_pdf, serve_temp_html,
     
     # ---------------- CSV Upload ----------------
-    upload_student_csv, upload_mentor_csv, upload_hod_csv, download_csv_template,
+    upload_student_csv, upload_mentor_csv, upload_hod_csv, download_csv_template, dynamic_csv_import,
     
     # ---------------- Announcements & Results ----------------
     student_result_view, mentor_result_view, acknowledge_announcement,
@@ -233,9 +233,10 @@ urlpatterns = [
     path("mentor/temp-html/<str:team>/<str:filename>/", serve_temp_html, name="serve_temp_html"),
 
     # ==================== CSV UPLOAD ====================
-    path('upload/student/', upload_student_csv, name='upload_student_csv'),
-    path('upload/mentor/', upload_mentor_csv, name='upload_mentor_csv'),
-    path('upload/hod/', upload_hod_csv, name='upload_hod_csv'),
+    path('upload/student/', dynamic_csv_import, {'import_type': 'student'}, name='upload_student_csv'),
+    path('upload/mentor/', dynamic_csv_import, {'import_type': 'mentor'}, name='upload_mentor_csv'),
+    path('upload/hod/', dynamic_csv_import, {'import_type': 'hod'}, name='upload_hod_csv'),
+    path('upload/allocations/', dynamic_csv_import, {'import_type': 'allocation'}, name='upload_allocations_csv'),
     path('download-template/<str:template_type>/', download_csv_template, name='download_csv_template'),
 
     # ==================== ANNOUNCEMENTS & RESULTS ====================
