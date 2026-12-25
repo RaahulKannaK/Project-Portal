@@ -29,7 +29,7 @@ class Stu_Login(models.Model):
 # =========================
 
 class Team(models.Model):
-    project_title = models.CharField(max_length=100, unique=True, blank=True, null=True)
+    project_title = models.CharField(max_length=255, unique=True, blank=True, null=True)
     student_class = models.CharField(max_length=50)
     domain = models.CharField(max_length=100, blank=True, null=True)
     members = models.TextField()
@@ -128,7 +128,7 @@ class Allocate_Mentor(models.Model):
 
 
 class AllocationResult(models.Model):
-    team_name = models.CharField(max_length=100)
+    team_name = models.CharField(max_length=255)
     team_domain = models.CharField(max_length=100)
     mentor_name = models.CharField(max_length=100)
     mentor_domain = models.CharField(max_length=100)
