@@ -7455,7 +7455,10 @@ def hod_export_csv(request):
 def dynamic_csv_import(request, import_type):
     import csv
     import io
+    import os
     import re
+    import tempfile
+    import uuid
     from django.db import transaction
 
     configs = {
@@ -7524,6 +7527,16 @@ def dynamic_csv_import(request, import_type):
     config = configs[import_type]
     session_key = "dynamic_csv_" + import_type
     state = request.session.get(session_key, {})
+    # Keep parsed workbook rows in a short-lived server-side temp file. Storing
+    # hundreds of rows in the Django session makes every request/session save slow.
+    rows_token = state.get("rows_token")
+    rows_path = os.path.join(tempfile.gettempdir(), "portal_import_" + str(rows_token) + ".json") if rows_token else None
+    if rows_path and os.path.isfile(rows_path):
+        try:
+            with open(rows_path, "r", encoding="utf-8") as rows_file:
+                state["rows"] = json.load(rows_file)
+        except (OSError, ValueError):
+            state.pop("rows", None)
     error = None
     success = None
     imported = 0
@@ -7534,6 +7547,11 @@ def dynamic_csv_import(request, import_type):
         action = request.POST.get("action")
 
         if action == "cancel":
+            if rows_path and os.path.isfile(rows_path):
+                try:
+                    os.remove(rows_path)
+                except OSError:
+                    pass
             request.session.pop(session_key, None)
             return redirect("coordinator_dashboard")
 
@@ -7546,8 +7564,11 @@ def dynamic_csv_import(request, import_type):
                 try:
                     if filename.endswith(".xlsx"):
                         import openpyxl
+                        # Use Django's uploaded temporary file directly; avoid
+                        # copying the complete workbook into a second in-memory buffer.
+                        uploaded.seek(0)
                         workbook = openpyxl.load_workbook(
-                            io.BytesIO(uploaded.read()),
+                            uploaded.file,
                             read_only=True,
                             data_only=True,
                         )
@@ -7629,8 +7650,20 @@ def dynamic_csv_import(request, import_type):
                             combined_header if combined_header in headers
                             else next((h for h in headers if header_key(h) in aliases), "")
                         )
-                    state = {"headers": headers, "rows": rows, "mapping": suggestions, "file_type": file_type}
-                    request.session[session_key] = state
+                    token = uuid.uuid4().hex
+                    new_rows_path = os.path.join(tempfile.gettempdir(), "portal_import_" + token + ".json")
+                    with open(new_rows_path, "w", encoding="utf-8") as rows_file:
+                        json.dump(rows, rows_file, ensure_ascii=False)
+                    # Remove the previous upload's temporary data after the new
+                    # workbook has been safely parsed and written.
+                    if rows_path and os.path.isfile(rows_path):
+                        try:
+                            os.remove(rows_path)
+                        except OSError:
+                            pass
+                    state = {"headers": headers, "mapping": suggestions, "file_type": file_type, "rows_token": token}
+                    state["rows"] = rows
+                    request.session[session_key] = {k: v for k, v in state.items() if k != "rows"}
                     request.session.modified = True
                 except Exception as exc:
                     error = str(exc)
@@ -7801,6 +7834,11 @@ def dynamic_csv_import(request, import_type):
                                 skipped += 1
                                 row_errors.append("Row " + str(row_number) + ": " + str(exc))
                     success = "Imported " + str(imported) + " records."
+                    if rows_path and os.path.isfile(rows_path):
+                        try:
+                            os.remove(rows_path)
+                        except OSError:
+                            pass
                     request.session.pop(session_key, None)
                 except Exception as exc:
                     error = "Import was rolled back: " + str(exc)
