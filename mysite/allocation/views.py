@@ -7538,34 +7538,65 @@ def dynamic_csv_import(request, import_type):
 
         if action == "upload":
             uploaded = request.FILES.get("file")
-            if not uploaded or not uploaded.name.lower().endswith(".csv"):
-                error = "Please choose a CSV file."
+            filename = uploaded.name.lower() if uploaded else ""
+            if not uploaded or not filename.endswith((".csv", ".xlsx")):
+                error = "Please choose a .csv or .xlsx file."
             else:
                 try:
-                    raw = uploaded.read().decode("utf-8-sig")
-                    sample = raw[:4096]
-                    try:
-                        dialect = csv.Sniffer().sniff(sample, delimiters=",;\\t|")
-                    except csv.Error:
-                        dialect = csv.excel
-                    reader = csv.DictReader(io.StringIO(raw), dialect=dialect)
-                    headers = [str(h).strip() for h in (reader.fieldnames or []) if h]
-                    rows = []
-                    for row in reader:
-                        cleaned = {str(k).strip(): (v.strip() if isinstance(v, str) else v) for k, v in row.items() if k is not None}
-                        if any(str(v or "").strip() for v in cleaned.values()):
-                            rows.append(cleaned)
-                        if len(rows) > 1000:
-                            raise ValueError("Please split files into batches of 1,000 rows or fewer.")
+                    if filename.endswith(".xlsx"):
+                        import openpyxl
+                        workbook = openpyxl.load_workbook(
+                            io.BytesIO(uploaded.read()),
+                            read_only=True,
+                            data_only=True,
+                        )
+                        worksheet = workbook.active
+                        sheet_rows = worksheet.iter_rows(values_only=True)
+                        first_row = next(sheet_rows, None)
+                        headers = [str(value).strip() if value is not None else "" for value in (first_row or ())]
+                        while headers and not headers[-1]:
+                            headers.pop()
+                        if not headers or not any(headers):
+                            raise ValueError("The first worksheet has no column headers.")
+                        rows = []
+                        for excel_row in sheet_rows:
+                            cleaned = {}
+                            for index, header in enumerate(headers):
+                                if header:
+                                    value = excel_row[index] if index < len(excel_row) else None
+                                    cleaned[header] = "" if value is None else str(value).strip()
+                            if any(str(value or "").strip() for value in cleaned.values()):
+                                rows.append(cleaned)
+                            if len(rows) > 1000:
+                                raise ValueError("Please split files into batches of 1,000 rows or fewer.")
+                        workbook.close()
+                        file_type = "Excel (.xlsx)"
+                    else:
+                        raw = uploaded.read().decode("utf-8-sig")
+                        sample = raw[:4096]
+                        try:
+                            dialect = csv.Sniffer().sniff(sample, delimiters=",;\\t|")
+                        except csv.Error:
+                            dialect = csv.excel
+                        reader = csv.DictReader(io.StringIO(raw), dialect=dialect)
+                        headers = [str(h).strip() for h in (reader.fieldnames or []) if h]
+                        rows = []
+                        for row in reader:
+                            cleaned = {str(k).strip(): (v.strip() if isinstance(v, str) else v) for k, v in row.items() if k is not None}
+                            if any(str(value or "").strip() for value in cleaned.values()):
+                                rows.append(cleaned)
+                            if len(rows) > 1000:
+                                raise ValueError("Please split files into batches of 1,000 rows or fewer.")
+                        file_type = "CSV"
                     if not headers or not rows:
-                        raise ValueError("The CSV has no column headers or data rows.")
+                        raise ValueError("The uploaded file has no column headers or data rows.")
                     def header_key(value):
                         return re.sub(r"[^a-z0-9]", "", value.lower())
                     suggestions = {}
                     for field in config["fields"]:
                         aliases = {header_key(x) for x in config["aliases"].get(field, [field])}
                         suggestions[field] = next((h for h in headers if header_key(h) in aliases), "")
-                    state = {"headers": headers, "rows": rows, "mapping": suggestions}
+                    state = {"headers": headers, "rows": rows, "mapping": suggestions, "file_type": file_type}
                     request.session[session_key] = state
                     request.session.modified = True
                 except Exception as exc:
@@ -7573,7 +7604,7 @@ def dynamic_csv_import(request, import_type):
 
         elif action == "preview":
             if not state.get("rows"):
-                error = "Upload a CSV file first."
+                error = "Upload a CSV or XLSX file first."
             else:
                 mapping = {field: request.POST.get("column_" + field, "") for field in config["fields"]}
                 missing = [field for field in config["required"] if not mapping.get(field)]
@@ -7590,7 +7621,7 @@ def dynamic_csv_import(request, import_type):
         elif action == "import":
             mapping = state.get("mapping", {})
             if not state.get("rows") or not all(mapping.get(x) for x in config["required"]):
-                error = "Please upload the file and map the required columns first."
+                error = "Please upload a CSV or XLSX file and map the required columns first."
             else:
                 try:
                     with transaction.atomic():
