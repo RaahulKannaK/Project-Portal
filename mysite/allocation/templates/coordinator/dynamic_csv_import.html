@@ -23,7 +23,7 @@
       <h5>Upload your existing CSV or Excel file</h5><p class="text-muted">Column names do not need to match our template. We will detect them in the next step.</p>
       <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="upload"><input class="form-control mb-3" type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required><button class="btn btn-primary">Upload and detect columns</button></form>
     {% elif step == "map" %}
-      <h5>Map your file columns</h5><p class="text-muted">CSV and Excel columns are detected automatically. For Excel, the first worksheet is read. Suggested matches are preselected. Required fields have an asterisk.</p>
+      <h5>Map your file columns</h5><p class="text-muted">CSV and Excel columns are detected automatically. For Excel, the first worksheet is read. Suggested matches are preselected. Required fields have an asterisk.</p>{% if import_type == "student" %}<div class="alert alert-info"> <strong>Flexible student import:</strong> CGPA and Class are optional. Map Registration / Roll Number or Student Name to identify records. You can upload another file later with CGPA, Class or other details; the system will update the matching student instead of creating a duplicate. Name-only matching works only when exactly one student has that name.</div>{% endif %}
       <form method="post">{% csrf_token %}<input type="hidden" name="action" value="preview">
         <div class="row g-3">
         {% for item in mapped_fields %}
@@ -36,7 +36,7 @@
         </div><button class="btn btn-primary mt-4">Preview mapped data</button>
       </form>
     {% elif step == "preview" %}
-      <h5>Preview before saving</h5><p class="text-muted">Check that the columns are mapped correctly. The complete file will be imported after confirmation.</p>
+      <h5>Preview before saving</h5><p class="text-muted">Check that the columns are mapped correctly. The complete file will be imported after confirmation.</p>{% if import_type == "student" %}<div class="alert alert-secondary">Only non-empty student values are updated. Existing CGPA or Class values are preserved when those columns are absent or blank. New students need both a registration / roll number and a name; missing CGPA starts at 0.00 and missing Class stays blank until supplied in a later upload.</div>{% endif %}
       <div class="table-responsive"><table class="table table-sm table-bordered table-striped"><thead><tr>{% for field in preview_headers %}<th>{{ field|title }}</th>{% endfor %}</tr></thead><tbody>
       {% for row in preview_table %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}
       </tbody></table></div>
