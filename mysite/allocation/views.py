@@ -7811,9 +7811,9 @@ def dynamic_csv_import(request, import_type):
                     error = "Please map these required fields: " + ", ".join(missing)
                 elif not has_identity:
                     error = "For student imports, map at least Registration Number / Roll Number or Student Name. CGPA and Class are optional."
-                elif len(set(v for v in mapping.values() if v)) != len([v for v in mapping.values() if v]):
-                    error = "Each destination field must use a different CSV column."
                 else:
+                    # A source column may intentionally feed multiple destination
+                    # fields, e.g. registration number as both username and password.
                     state["mapping"] = mapping
                     state["step"] = "preview"
                     if staged_job:
