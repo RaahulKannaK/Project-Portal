@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-4" style="max-width:1100px">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2>Dynamic CSV Import</h2>
+      <p class="text-muted mb-0">Import {{ import_label }} using your own column headings.</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'coordinator_dashboard' %}">Back to dashboard</a>
+  </div>
+
+  {% if error %}
+    <div class="alert alert-danger">{{ error }}</div>
+  {% endif %}
+  {% if success %}
+    <div class="alert alert-success">
+      <strong>{{ success }}</strong>
+      {% if skipped %}<div>{{ skipped }} rows were skipped because they could not be matched or validated.</div>{% endif %}
+    </div>
+    {% if row_errors %}
+      <div class="alert alert-warning"><strong>Some row details:</strong><ul class="mb-0">{% for item in row_errors %}<li>{{ item }}</li>{% endfor %}</ul></div>
+    {% endif %}
+  {% endif %}
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <span class="badge bg-primary">1. Upload</span>
+        <span class="badge bg-primary">2. Map columns</span>
+        <span class="badge bg-primary">3. Preview and import</span>
+      </div>
+      {% if step == "upload" %}
+        <h5>Upload your existing CSV</h5>
+        <p class="text-muted">Column names do not need to match our template. The next step lets you map them.</p>
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="upload">
+          <input class="form-control mb-3" type="file" name="file" accept=".csv,text/csv" required>
+          <button class="btn btn-primary" type="submit">Upload and detect columns</button>
+        </form>
+      {% elif step == "map" %}
+        <h5>Map your CSV columns</h5>
+        <p class="text-muted">We have suggested matches where possible. Check each required field before continuing.</p>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="preview">
+          <div class="row g-3">
+            {% for field in fields %}
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">{{ field|title }}{% if field in required_fields %} <span class="text-danger">*</span>{% endif %}</label>
+                <select class="form-select" name="column_{{ field }}">
+                  <option value="">-- Do not import this field --</option>
+                  {% for header in headers %}
+                    <option value="{{ header }}" {% if mapping|get_item:field == header %}selected{% endif %}>{{ header }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% endfor %}
+          </div>
+          <div class="mt-4 d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Preview mapped data</button>
+          </div>
+        </form>
+      {% elif step == "preview" %}
+        <h5>Preview before saving</h5>
+        <p class="text-muted">Showing up to 8 rows. Check that each column is mapped correctly.</p>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered">
+            <thead><tr>{% for field in fields %}{% if mapping|get_item:field %}<th>{{ field|title }}<small class="d-block text-muted">{{ mapping|get_item:field }}</small></th>{% endif %}{% endfor %}</tr></thead>
+            <tbody>
+              {% for row in preview_rows %}
+                <tr>{% for field in fields %}{% if mapping|get_item:field %}<td>{{ row|get_item:mapping|get_item:field }}</td>{% endif %}{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p><strong>{{ preview_rows|length }}</strong> sample rows shown. Import processes the full uploaded file (maximum 1,000 rows).</p>
+        <form method="post" class="d-flex gap-2">
+          {% csrf_token %}
+          <button class="btn btn-success" type="submit" name="action" value="import">Confirm and import {{ import_label }}</button>
+          <button class="btn btn-outline-secondary" type="submit" name="action" value="cancel">Cancel</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+  <div class="alert alert-info">
+    <strong>Default login credentials:</strong>
+    Student username and initial password are both the register number. Mentor and HOD usernames are taken from the mapped ID column; if no password column is mapped, their initial password is their username. Staff should ask users to change default passwords after first login.
+  </div>
+</div>
+{% endblock %}
