@@ -7733,7 +7733,7 @@ def dynamic_csv_import(request, import_type):
             "required": ["name"],
             "aliases": {
                 "username": ["username", "staff id", "staff code", "employee id", "faculty id", "email", "user id"],
-                "name": ["name", "mentor name", "staff name", "faculty name", "full name"],
+                "name": ["name", "mentor name", "staff name", "faculty name", "full name", "guide", "guide name", "project guide", "assigned guide"],
                 "primary_domain": ["primary domain", "domain", "specialization", "specialisation", "area", "expertise"],
                 "experience": ["experience", "years experience", "years of experience", "exp"],
                 "alternative_domains": ["alternative domains", "other domains", "secondary domain", "additional expertise"],
@@ -7992,7 +7992,29 @@ def dynamic_csv_import(request, import_type):
                 if not job:
                     error = "The staged upload has expired. Please upload the file again."
                 else:
-                    if import_type == "team":
+                    if import_type == "mentor":
+                        # Guide/mentor names are often entered only once for a
+                        # project block; the remaining student rows have blank
+                        # guide cells. Import only actual named mentors and avoid
+                        # creating duplicate accounts for the same guide.
+                        source_rows = json.loads(job.payload)
+                        name_column = mapping.get("name", "")
+                        username_column = mapping.get("username", "")
+                        unique_mentors = {}
+                        for source in source_rows:
+                            mentor_name = str(source.get(name_column, "") or "").strip() if name_column else ""
+                            if not mentor_name:
+                                continue
+                            supplied_username = str(source.get(username_column, "") or "").strip() if username_column else ""
+                            identity = supplied_username.casefold() if supplied_username else mentor_name.casefold()
+                            unique_mentors.setdefault(identity, source)
+                        if not unique_mentors:
+                            error = "No mentor names were found. Map the Guide / Mentor Name column and check that it contains names."
+                        else:
+                            source_rows = list(unique_mentors.values())
+                            job.payload = json.dumps(source_rows, ensure_ascii=False)
+                            job.total_rows = len(source_rows)
+                    if not error and import_type == "team":
                         source_rows = json.loads(job.payload)
                         grouped = {}
                         active_title = ""
@@ -8031,7 +8053,7 @@ def dynamic_csv_import(request, import_type):
                             job.payload = json.dumps(aggregated, ensure_ascii=False)
                             job.total_rows = len(aggregated)
                             mapping = {field: field for field in aggregated[0].keys()}
-                    elif import_type == "allocation":
+                    elif not error and import_type == "allocation":
                         # Allocation spreadsheets often repeat a project title or mentor
                         # only on the first row of a team's member block. Carry those values
                         # down and create exactly one allocation row per project title.
