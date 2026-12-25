@@ -7445,3 +7445,261 @@ def hod_export_csv(request):
     for a in AllocationResult.objects.all():
         writer.writerow([a.team_name, a.mentor_name, a.similarity_score])
     return response
+
+# ============================================================
+# DYNAMIC CSV IMPORT
+# Staff can upload existing CSV files with different headers,
+# map their columns, preview the data, and then import.
+# ============================================================
+
+def dynamic_csv_import(request, import_type):
+    import csv
+    import io
+    import re
+    from django.db import transaction
+
+    configs = {
+        "student": {
+            "label": "Students",
+            "fields": ["student_id", "name", "cgpa", "clas", "password"],
+            "required": ["student_id", "name", "cgpa", "clas"],
+            "aliases": {
+                "student_id": ["student_id", "student id", "reg no", "regno", "register no", "register number", "registration number", "roll no", "roll number", "admission no"],
+                "name": ["name", "student name", "full name", "candidate name"],
+                "cgpa": ["cgpa", "gpa", "grade point", "grade point average"],
+                "clas": ["class", "clas", "department", "branch", "section", "course"],
+                "password": ["password", "login password", "default password"],
+            },
+        },
+        "mentor": {
+            "label": "Mentors",
+            "fields": ["username", "name", "primary_domain", "experience", "alternative_domains", "password"],
+            "required": ["username", "name", "primary_domain", "experience"],
+            "aliases": {
+                "username": ["username", "staff id", "staff code", "employee id", "faculty id", "email", "user id"],
+                "name": ["name", "mentor name", "staff name", "faculty name", "full name"],
+                "primary_domain": ["primary domain", "domain", "specialization", "specialisation", "area", "expertise"],
+                "experience": ["experience", "years experience", "years of experience", "exp"],
+                "alternative_domains": ["alternative domains", "other domains", "secondary domain", "additional expertise"],
+                "password": ["password", "login password", "default password"],
+            },
+        },
+        "hod": {
+            "label": "HODs",
+            "fields": ["username", "name", "department", "email", "phone", "password"],
+            "required": ["username", "name"],
+            "aliases": {
+                "username": ["username", "staff id", "staff code", "employee id", "hod id", "faculty id", "email", "user id"],
+                "name": ["name", "hod name", "staff name", "faculty name", "full name"],
+                "department": ["department", "dept", "branch"],
+                "email": ["email", "email id", "mail"],
+                "phone": ["phone", "mobile", "mobile number", "contact"],
+                "password": ["password", "login password", "default password"],
+            },
+        },
+        "allocation": {
+            "label": "Existing mentor allocations",
+            "fields": ["team_name", "mentor", "team_domain", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"],
+            "required": ["team_name", "mentor"],
+            "aliases": {
+                "team_name": ["team", "team name", "project", "project name", "project title", "title"],
+                "mentor": ["mentor", "mentor name", "staff", "staff name", "faculty", "faculty name", "mentor username", "staff id", "employee id"],
+                "team_domain": ["team domain", "project domain", "domain"],
+                "mentor_domain": ["mentor domain", "specialization", "specialisation"],
+                "alt_domains": ["alternative domains", "other domains", "alt domains"],
+                "experience": ["experience", "years experience"],
+                "similarity_score": ["similarity score", "score", "match score"],
+                "reason": ["reason", "remarks", "comments"],
+            },
+        },
+    }
+
+    if import_type not in configs:
+        return HttpResponse("Unknown import type", status=404)
+    if not request.session.get("coordinator_id"):
+        messages.error(request, "Please log in as coordinator to import data.")
+        return redirect("login")
+
+    config = configs[import_type]
+    session_key = "dynamic_csv_" + import_type
+    state = request.session.get(session_key, {})
+    error = None
+    success = None
+    imported = 0
+    skipped = 0
+    row_errors = []
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "cancel":
+            request.session.pop(session_key, None)
+            return redirect("coordinator_dashboard")
+
+        if action == "upload":
+            uploaded = request.FILES.get("file")
+            if not uploaded or not uploaded.name.lower().endswith(".csv"):
+                error = "Please choose a CSV file."
+            else:
+                try:
+                    raw = uploaded.read().decode("utf-8-sig")
+                    sample = raw[:4096]
+                    try:
+                        dialect = csv.Sniffer().sniff(sample, delimiters=",;\\t|")
+                    except csv.Error:
+                        dialect = csv.excel
+                    reader = csv.DictReader(io.StringIO(raw), dialect=dialect)
+                    headers = [str(h).strip() for h in (reader.fieldnames or []) if h]
+                    rows = []
+                    for row in reader:
+                        cleaned = {str(k).strip(): (v.strip() if isinstance(v, str) else v) for k, v in row.items() if k is not None}
+                        if any(str(v or "").strip() for v in cleaned.values()):
+                            rows.append(cleaned)
+                        if len(rows) > 1000:
+                            raise ValueError("Please split files into batches of 1,000 rows or fewer.")
+                    if not headers or not rows:
+                        raise ValueError("The CSV has no column headers or data rows.")
+                    def header_key(value):
+                        return re.sub(r"[^a-z0-9]", "", value.lower())
+                    suggestions = {}
+                    for field in config["fields"]:
+                        aliases = {header_key(x) for x in config["aliases"].get(field, [field])}
+                        suggestions[field] = next((h for h in headers if header_key(h) in aliases), "")
+                    state = {"headers": headers, "rows": rows, "mapping": suggestions}
+                    request.session[session_key] = state
+                    request.session.modified = True
+                except Exception as exc:
+                    error = str(exc)
+
+        elif action == "preview":
+            if not state.get("rows"):
+                error = "Upload a CSV file first."
+            else:
+                mapping = {field: request.POST.get("column_" + field, "") for field in config["fields"]}
+                missing = [field for field in config["required"] if not mapping.get(field)]
+                if missing:
+                    error = "Please map these required fields: " + ", ".join(missing)
+                elif len(set(v for v in mapping.values() if v)) != len([v for v in mapping.values() if v]):
+                    error = "Each destination field must use a different CSV column."
+                else:
+                    state["mapping"] = mapping
+                    state["step"] = "preview"
+                    request.session[session_key] = state
+                    request.session.modified = True
+
+        elif action == "import":
+            mapping = state.get("mapping", {})
+            if not state.get("rows") or not all(mapping.get(x) for x in config["required"]):
+                error = "Please upload the file and map the required columns first."
+            else:
+                try:
+                    with transaction.atomic():
+                        for row_number, row in enumerate(state["rows"], start=2):
+                            values = {field: str(row.get(column, "") or "").strip() for field, column in mapping.items() if column}
+                            try:
+                                if import_type == "student":
+                                    sid = values["student_id"]
+                                    if not sid or not values["name"] or not values["clas"]:
+                                        raise ValueError("Student ID, name and class are required.")
+                                    cgpa = float(values["cgpa"])
+                                    if not 0 <= cgpa <= 10:
+                                        raise ValueError("CGPA must be between 0 and 10.")
+                                    Student.objects.update_or_create(
+                                        student_id=sid,
+                                        defaults={"name": values["name"], "cgpa": cgpa, "clas": values["clas"]},
+                                    )
+                                    Stu_Login.objects.update_or_create(
+                                        username=sid,
+                                        defaults={"password": values.get("password") or sid},
+                                    )
+                                elif import_type == "mentor":
+                                    username = values["username"]
+                                    if not username or not values["name"] or not values["primary_domain"]:
+                                        raise ValueError("Username, name and primary domain are required.")
+                                    experience = int(float(values["experience"]))
+                                    if experience < 0:
+                                        raise ValueError("Experience cannot be negative.")
+                                    Mentor.objects.update_or_create(
+                                        username=username,
+                                        defaults={
+                                            "name": values["name"],
+                                            "primary_domain": values["primary_domain"],
+                                            "experience": experience,
+                                            "alternative_domains": values.get("alternative_domains") or None,
+                                        },
+                                    )
+                                    Mentor_Login.objects.update_or_create(
+                                        username=username,
+                                        defaults={"name": values["name"], "password": values.get("password") or username},
+                                    )
+                                elif import_type == "hod":
+                                    username = values["username"]
+                                    if not username or not values["name"]:
+                                        raise ValueError("Username and name are required.")
+                                    HOD.objects.update_or_create(
+                                        username=username,
+                                        defaults={
+                                            "name": values["name"],
+                                            "department": values.get("department") or "CSE",
+                                            "email": values.get("email") or None,
+                                            "phone": values.get("phone") or None,
+                                        },
+                                    )
+                                    HOD_Login.objects.update_or_create(
+                                        username=username,
+                                        defaults={"name": values["name"], "password": values.get("password") or username},
+                                    )
+                                else:
+                                    team_name = values["team_name"]
+                                    mentor_value = values["mentor"]
+                                    if not team_name or not mentor_value:
+                                        raise ValueError("Team and mentor are required.")
+                                    team = Team.objects.filter(project_title__iexact=team_name).first()
+                                    mentor = Mentor.objects.filter(username__iexact=mentor_value).first()
+                                    if not mentor:
+                                        mentor = Mentor.objects.filter(name__iexact=mentor_value).first()
+                                    if not team:
+                                        raise ValueError("Team not found in the database.")
+                                    if not mentor:
+                                        raise ValueError("Mentor not found; use an existing mentor name or username.")
+                                    score = float(values.get("similarity_score") or 0)
+                                    AllocationResult.objects.update_or_create(
+                                        team_name=team.project_title,
+                                        defaults={
+                                            "team_domain": values.get("team_domain") or team.domain or "",
+                                            "mentor_name": mentor.name,
+                                            "mentor_domain": values.get("mentor_domain") or mentor.primary_domain,
+                                            "alt_domains": values.get("alt_domains") or mentor.alternative_domains or "",
+                                            "experience": values.get("experience") or str(mentor.experience),
+                                            "similarity_score": score,
+                                            "reason": values.get("reason") or "Imported existing allocation",
+                                        },
+                                    )
+                                imported += 1
+                            except Exception as exc:
+                                skipped += 1
+                                row_errors.append("Row " + str(row_number) + ": " + str(exc))
+                    success = "Imported " + str(imported) + " records."
+                    request.session.pop(session_key, None)
+                except Exception as exc:
+                    error = "Import was rolled back: " + str(exc)
+
+    state = request.session.get(session_key, state)
+    headers = state.get("headers", [])
+    mapping = state.get("mapping", {})
+    preview_rows = state.get("rows", [])[:8]
+    return render(request, "coordinator/dynamic_csv_import.html", {
+        "import_type": import_type,
+        "import_label": config["label"],
+        "fields": config["fields"],
+        "required_fields": config["required"],
+        "headers": headers,
+        "mapping": mapping,
+        "preview_rows": preview_rows,
+        "step": state.get("step", "map" if headers else "upload"),
+        "error": error,
+        "success": success,
+        "imported": imported,
+        "skipped": skipped,
+        "row_errors": row_errors[:20],
+    })
