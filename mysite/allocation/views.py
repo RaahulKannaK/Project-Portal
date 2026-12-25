@@ -8021,10 +8021,11 @@ def dynamic_csv_import(request, import_type):
                             })
                             if active_mentor:
                                 if current["mentor"] and current["mentor"].casefold() != active_mentor.casefold():
-                                    raise ValueError(
+                                    error = (
                                         "Project '" + active_title +
                                         "' has more than one assigned mentor in the file. Keep one mentor per project."
                                     )
+                                    break
                                 current["mentor"] = active_mentor
                             for optional_field in ("team_domain", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"):
                                 source_column = mapping.get(optional_field, "")
