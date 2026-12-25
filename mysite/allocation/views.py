@@ -8094,3 +8094,10 @@ def dynamic_csv_import(request, import_type):
         "job_id": job_id,
         "job_info": job_info,
     })
+
+
+def coordinator_upload_choice(request):
+    """Show the coordinator the New Data / Existing Data choice before team upload."""
+    if not request.session.get("coordinator_id"):
+        return redirect("login")
+    return render(request, "coordinator/upload_choice.html")
