@@ -7,7 +7,7 @@ from django.contrib.auth.models import User
 # =========================
 
 class Student(models.Model):
-    student_id = models.CharField(max_length=10, primary_key=True)
+    student_id = models.CharField(max_length=255, primary_key=True)
     name = models.CharField(max_length=50)
     cgpa = models.DecimalField(max_digits=4, decimal_places=2)
     clas = models.CharField(max_length=50)
@@ -17,7 +17,7 @@ class Student(models.Model):
 
 
 class Stu_Login(models.Model):
-    username = models.CharField(max_length=80, unique=True)
+    username = models.CharField(max_length=255, unique=True)
     password = models.CharField(max_length=80)
 
     def __str__(self):
