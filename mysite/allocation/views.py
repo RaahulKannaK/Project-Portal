@@ -7688,13 +7688,23 @@ def dynamic_csv_import(request, import_type):
     headers = state.get("headers", [])
     mapping = state.get("mapping", {})
     preview_rows = state.get("rows", [])[:8]
+    mapped_fields = [
+        {"field": field, "selected": mapping.get(field, ""), "required": field in config["required"]}
+        for field in config["fields"]
+    ]
+    preview_headers = [field for field in config["fields"] if mapping.get(field)]
+    preview_table = [
+        [row.get(mapping[field], "") for field in preview_headers]
+        for row in preview_rows
+    ]
     return render(request, "coordinator/dynamic_csv_import.html", {
         "import_type": import_type,
         "import_label": config["label"],
-        "fields": config["fields"],
-        "required_fields": config["required"],
+        "mapped_fields": mapped_fields,
         "headers": headers,
         "mapping": mapping,
+        "preview_headers": preview_headers,
+        "preview_table": preview_table,
         "preview_rows": preview_rows,
         "step": state.get("step", "map" if headers else "upload"),
         "error": error,
