@@ -1095,12 +1095,15 @@ def hod_run_allocation(request):
     print("✅ Mentors fetched from DB:", mentors)
 
     if not mentors:
+        # Teams remain available for manual setup even before mentor records are uploaded.
+        teams_data = [{
+            "id": t.id, "name": t.project_title, "domain": t.domain,
+            "member_names": t.member_names or "", "members": t.members or "",
+            "leader_id": t.leader_id or "",
+        } for t in teams_qs]
         return render(request, "hod/hod_allocation.html", {
-            "allocations": [],
-            "teams_data": [],
-            "mentors_data": [],
-            "avg_similarity": 0,
-            "error": "No mentors available."
+            "allocations": [], "teams_data": teams_data, "mentors_data": [],
+            "avg_similarity": 0, "error": "No mentors available. Upload the mentor/guide roster to begin allocation."
         })
 
     # ---------------------
@@ -2557,12 +2560,17 @@ def allocate_view(request):
     print("✅ Mentors fetched from DB:", mentors)
 
     if not mentors:
+        # Do not hide existing teams just because the mentor roster is not uploaded yet.
+        teams_data = [{
+            "id": t.id, "name": t.project_title, "domain": t.domain,
+            "member_names": t.member_names or "", "members": t.members or "",
+            "leader_id": t.leader_id or "",
+        } for t in teams_qs]
         return render(request, "coordinator/men_team_result.html", {
-            "allocations": [],
-            "teams_data": [],
-            "mentors_data": [],
+            "allocations": [], "teams_data": teams_data, "mentors_data": [],
             "avg_similarity": 0,
-            "error": "No mentors available."
+            "error": "No mentor/guide records are available yet. Upload the mentor roster to enable manual or ML allocation.",
+            "mentors_missing": True,
         })
 
     # ---------------------
@@ -7737,7 +7745,7 @@ def dynamic_csv_import(request, import_type):
             },
         },
         "allocation": {
-            "label": "Existing mentor allocations",
+            "label": "Mentor allocations",
             "fields": ["team_name", "mentor", "team_domain", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"],
             "required": ["team_name", "mentor"],
             "aliases": {
