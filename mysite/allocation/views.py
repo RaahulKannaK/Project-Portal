@@ -2755,14 +2755,42 @@ def save_allocations(request):
                 errors.append(f"Row {index}: both team and mentor are required.")
                 continue
 
-            team_matches = list(Team.objects.filter(project_title__iexact=team_value)[:2])
-            if len(team_matches) != 1:
-                errors.append(f"Row {index}: team '{team_value}' was not found or is ambiguous.")
+            # Normalize whitespace and case before resolving a team. Older imported
+            # project titles can contain repeated spaces or non-breaking spaces.
+            normalized_team = " ".join(team_value.replace("\\u00a0", " ").split()).casefold()
+            team_matches = [
+                team for team in Team.objects.all()
+                if " ".join((team.project_title or "").replace("\\u00a0", " ").split()).casefold()
+                == normalized_team
+            ]
+            saved_matches = [
+                saved for saved in AllocationResult.objects.all()
+                if " ".join((saved.team_name or "").replace("\\u00a0", " ").split()).casefold()
+                == normalized_team
+            ]
+
+            # Existing allocation rows are editable even if their original Team
+            # record was renamed, duplicated, or removed after allocation.
+            if saved_matches:
+                target_team_name = saved_matches[0].team_name
+                team_record = team_matches[0] if len(team_matches) == 1 else None
+            elif len(team_matches) == 1:
+                team_record = team_matches[0]
+                target_team_name = team_record.project_title
+            elif not team_matches:
+                errors.append(
+                    f"Row {index}: team '{team_value}' has no matching Team or saved allocation record. "
+                    "Check the project title in the Team Roster."
+                )
                 continue
-            # Manual mentor assignment only needs an existing team and mentor.
-            # Team roster and both domain fields are optional for this workflow.
-            # Resolve by either mentor name or staff username, ignoring case and
-            # accidental leading/trailing/multiple whitespace in imported names.
+            else:
+                errors.append(
+                    f"Row {index}: team '{team_value}' matches multiple Team records. "
+                    "Resolve duplicate project titles before creating a new allocation."
+                )
+                continue
+
+            # Manual mentor assignment only needs a mentor; domain fields are optional.
             normalized_mentor = " ".join(mentor_value.split()).casefold()
             mentor_matches = [
                 mentor for mentor in Mentor.objects.all()
@@ -2772,11 +2800,12 @@ def save_allocations(request):
             mentor_by_id = {mentor.pk: mentor for mentor in mentor_matches}
             if len(mentor_by_id) != 1:
                 errors.append(
-                    f"Row {index}: mentor '{mentor_value}' was not found or is ambiguous. Use a unique mentor name or username."
+                    f"Row {index}: mentor '{mentor_value}' was not found or is ambiguous. "
+                    "Use a unique mentor name or username."
                 )
                 continue
 
-            prepared.append((team_matches[0], next(iter(mentor_by_id.values())), alloc))
+            prepared.append((team_record, target_team_name, next(iter(mentor_by_id.values())), alloc))
 
         if errors:
             return JsonResponse({
@@ -2797,14 +2826,17 @@ def save_allocations(request):
                 for saved in AllocationResult.objects.all():
                     if " ".join((saved.team_name or "").split()).casefold() in deleted_keys:
                         saved.delete()
-            for team, mentor, alloc in prepared:
+            for team, target_team_name, mentor, alloc in prepared:
                 AllocationResult.objects.update_or_create(
-                    team_name=team.project_title,
+                    team_name=target_team_name,
                     defaults={
-                        "team_domain": (alloc.get("teamDomain") or "").strip() or team.domain or "",
+                        "team_domain": (alloc.get("teamDomain") or "").strip()
+                            or (team.domain if team else "")
+                            or "",
                         "mentor_name": mentor.name,
-                        "mentor_domain": (alloc.get("mentorDomain") or "").strip() or mentor.primary_domain or "",
-                        "experience": "Expert" if mentor.experience >= 4 else "Beginner",
+                        "mentor_domain": (alloc.get("mentorDomain") or "").strip()
+                            or mentor.primary_domain or "",
+                        "experience": "Expert" if (mentor.experience or 0) >= 4 else "Beginner",
                         "similarity_score": 0,
                         "reason": "Manually assigned by coordinator",
                         "alt_domains": mentor.alternative_domains or "",
