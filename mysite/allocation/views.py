@@ -7485,10 +7485,34 @@ def hod_export_csv(request):
 # ============================================================
 
 
+def _normalize_registration_id(value):
+    """Convert Excel/CSV scientific notation to a plain registration-number string."""
+    from decimal import Decimal, InvalidOperation
+
+    if value is None:
+        return ""
+    raw = str(value).strip()
+    if not raw:
+        return ""
+    # Keep ordinary digit strings unchanged, including leading zeroes.
+    if raw.isdigit():
+        return raw
+    # Excel may expose numeric cells as floats or CSV may contain values such as
+    # 7.11723104062E+11. Convert only numeric values that are whole numbers.
+    if any(char in raw for char in (".", "e", "E")):
+        try:
+            number = Decimal(raw)
+            if number.is_finite() and number == number.to_integral_value():
+                return format(number.quantize(Decimal("1")), "f")
+        except (InvalidOperation, ValueError):
+            pass
+    return raw
+
+
 def _apply_dynamic_import_row(import_type, values):
     """Validate and persist one mapped import row."""
     if import_type == "student":
-        sid = values.get("student_id", "").strip()
+        sid = _normalize_registration_id(values.get("student_id", ""))
         student_name = values.get("name", "").strip()
         if not sid and not student_name:
             raise ValueError("Provide a registration / roll number or student name.")
@@ -7598,8 +7622,8 @@ def _apply_dynamic_import_row(import_type, values):
         )
     elif import_type in ("team_new", "team_existing"):
         title = (values.get("project_title") or "").strip()
-        leader_id = (values.get("leader_id") or "").strip()
-        members = (values.get("members") or "").strip()
+        leader_id = _normalize_registration_id(values.get("leader_id", ""))
+        members = ", ".join(_normalize_registration_id(item) for item in (values.get("members") or "").split(",") if item.strip())
         member_names = (values.get("member_names") or "").strip()
         if not title or not leader_id or not members or not member_names:
             raise ValueError("Project title, team leader, member IDs and member names are required.")
@@ -8005,7 +8029,7 @@ def dynamic_csv_import(request, import_type):
                             title_value = str(source.get(mapping.get("project_title", ""), "") or "").strip()
                             if title_value:
                                 active_title = title_value
-                            student_id = str(source.get(mapping.get("student_id", ""), "") or "").strip()
+                            student_id = _normalize_registration_id(source.get(mapping.get("student_id", ""), ""))
                             student_name = str(source.get(mapping.get("student_name", ""), "") or "").strip()
                             if not active_title or not student_id or not student_name:
                                 continue
