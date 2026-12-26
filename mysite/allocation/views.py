@@ -8277,3 +8277,16 @@ def coordinator_allocation_upload_choice(request):
     if not request.session.get("coordinator_id"):
         return redirect("login")
     return render(request, "coordinator/upload_choice.html", {"upload_kind": "allocation"})
+
+
+def coordinator_master_upload_choice(request, import_type):
+    """Choose create-only or update-only mode for student, mentor and HOD imports."""
+    if not request.session.get("coordinator_id"):
+        return redirect("login")
+    labels = {"student": "Students", "mentor": "Mentors", "hod": "HODs"}
+    if import_type not in labels:
+        return redirect("coordinator_dashboard")
+    return render(request, "coordinator/upload_choice.html", {
+        "upload_kind": import_type,
+        "upload_title": labels[import_type],
+    })
