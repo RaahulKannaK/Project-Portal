@@ -7529,6 +7529,8 @@ def _apply_dynamic_import_row(import_type, values):
         if not sid and not student_name:
             raise ValueError("Provide a registration / roll number or student name.")
         student = Student.objects.filter(student_id=sid).first() if sid else None
+        if mode == "new" and not sid:
+            raise ValueError("New student imports require a registration / roll number.")
         if mode == "new" and student:
             raise ValueError("Student already exists. Choose Existing Data to update this student.")
         if mode == "existing" and sid and not student:
@@ -8305,6 +8307,9 @@ def dynamic_csv_import(request, import_type):
         "back_url": (
             "coordinator_upload_choice" if import_type == "team"
             else "coordinator_allocation_upload_choice" if import_type == "allocation"
+            else "coordinator_student_upload_choice" if import_type == "student"
+            else "coordinator_mentor_upload_choice" if import_type == "mentor"
+            else "coordinator_hod_upload_choice" if import_type == "hod"
             else "coordinator_dashboard"
         ),
         "upload_mode": team_mode,
