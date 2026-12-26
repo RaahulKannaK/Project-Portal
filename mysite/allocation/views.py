@@ -3010,97 +3010,60 @@ def mentor_result_view(request):
         })
 
 
-def zero_men(request):
+def _get_mentor_allocation(request, mentor_name):
+    """Return the selected team allocation, never an arbitrary first team."""
+    allocations = AllocationResult.objects.filter(mentor_name=mentor_name).order_by("team_name")
+    selected_team = (request.GET.get("team_name") or "").strip()
+    if selected_team:
+        return allocations.filter(team_name=selected_team).first()
+    if allocations.count() == 1:
+        return allocations.first()
+    return None
+
+
+def _mentor_review_hub(request, template_name):
     mentor_name = request.session.get("mentor_name")
     username = request.session.get("username")
-    team_members = []
-    team_name = None
-
-    # Get the latest allocation for this mentor
-    allocation = AllocationResult.objects.filter(mentor_name=mentor_name).order_by('-allocated_at').first()
-    if allocation:
-        team_name = allocation.team_name
-        # Fetch the team object using project_title instead of team_name
-        team = Team.objects.filter(project_title=team_name).first()
-        if team and team.member_names:
-            team_members = team.member_names.split(",")
-
-    return render(request, "mentor/review_men/zero_men.html", {
+    allocations = AllocationResult.objects.filter(
+        mentor_name=mentor_name
+    ).order_by("team_name")
+    allocated_teams = []
+    for allocation in allocations:
+        team = Team.objects.filter(project_title=allocation.team_name).first()
+        members = [
+            name.strip() for name in (team.member_names or "").split(",")
+            if name.strip()
+        ] if team else []
+        allocated_teams.append({
+            "team_name": allocation.team_name,
+            "team_members": members,
+            "team_domain": (team.domain if team else allocation.team_domain) or "",
+        })
+    return render(request, template_name, {
         "mentor_name": mentor_name,
         "username": username,
-        "team_name": team_name,
-        "team_members": team_members,
+        "allocated_teams": allocated_teams,
+        "team_count": len(allocated_teams),
+        # Backward-compatible context for older template fragments.
+        "team_name": allocated_teams[0]["team_name"] if len(allocated_teams) == 1 else None,
+        "team_members": allocated_teams[0]["team_members"] if len(allocated_teams) == 1 else [],
     })
+
+
+def zero_men(request):
+    return _mentor_review_hub(request, "mentor/review_men/zero_men.html")
+
 
 def one_men(request):
-    mentor_name = request.session.get("mentor_name")
-    username = request.session.get("username")
-    team_members = []
-    team_name = None
+    return _mentor_review_hub(request, "mentor/review_men/1_men.html")
 
-    # Get the latest allocation for this mentor
-    allocation = AllocationResult.objects.filter(mentor_name=mentor_name).order_by('-allocated_at').first()
-    if allocation:
-        team_name = allocation.team_name
-        # Fetch the team object using project_title instead of team_name
-        team = Team.objects.filter(project_title=team_name).first()
-        if team and team.member_names:
-            team_members = team.member_names.split(",")
-
-    return render(request, "mentor/review_men/1_men.html", {
-        "mentor_name": mentor_name,
-        "username": username,
-        "team_name": team_name,
-        "team_members": team_members,
-    })
 
 def two_men(request):
-    mentor_name = request.session.get("mentor_name")
-    username = request.session.get("username")
-    team_members = []
-    team_name = None
-
-    # Get the latest allocation for this mentor
-    allocation = AllocationResult.objects.filter(mentor_name=mentor_name).order_by('-allocated_at').first()
-    if allocation:
-        team_name = allocation.team_name
-
-        # Fetch team using project_title instead of team_name
-        team = Team.objects.filter(project_title=team_name).first()
-        if team and team.member_names:
-            team_members = team.member_names.split(",")
-
-    return render(request, "mentor/review_men/2_men.html", {
-        "mentor_name": mentor_name,
-        "username": username,
-        "team_name": team_name,
-        "team_members": team_members,
-    })
+    return _mentor_review_hub(request, "mentor/review_men/2_men.html")
 
 
 def three_men(request):
-    mentor_name = request.session.get("mentor_name")
-    username = request.session.get("username")
-    team_members = []
-    team_name = None
-
-    # Get the latest allocation for this mentor
-    allocation = AllocationResult.objects.filter(mentor_name=mentor_name).order_by('-allocated_at').first()
-    if allocation:
-        team_name = allocation.team_name
-
-        # Fetch team using project_title instead of team_name
-        team = Team.objects.filter(project_title=team_name).first()
-        if team and team.member_names:
-            team_members = team.member_names.split(",")
-
-    return render(request, "mentor/review_men/3_men.html", {
-        "mentor_name": mentor_name,
-        "username": username,
-        "team_name": team_name,
-        "team_members": team_members,
-    })
-
+    return _mentor_review_hub(request, "mentor/review_men/3_men.html")
 
 
 def serve_pdf(request, team_name, pdf_type):
@@ -3145,7 +3108,7 @@ def zero_review(request):
             deleted = data.get("deleted", [])
             print("Incoming remarks count:", len(remarks))
 
-            allocation = AllocationResult.objects.filter(mentor_name=mentor_name).first()
+            allocation = _get_mentor_allocation(request, mentor_name)
             if not allocation:
                 return JsonResponse({"status": "fail", "message": "Team not found"}, status=404)
 
@@ -3252,7 +3215,7 @@ def zero_review(request):
             return JsonResponse({"status": "fail", "message": str(e)}, status=500)
 
     # ==================== GET: DISPLAY PAGE ====================
-    allocation = AllocationResult.objects.filter(mentor_name=mentor_name).first()
+    allocation = _get_mentor_allocation(request, mentor_name)
     if not allocation:
         return render(request, "mentor/review_men/men_doc/zero_paper/zero_review.html")
 
@@ -3581,7 +3544,7 @@ def zero_base(request):
             print("Incoming remarks:", len(remarks))
             print("Deleted headings:", len(deleted))
 
-            allocation = AllocationResult.objects.filter(mentor_name=mentor_name).first()
+            allocation = _get_mentor_allocation(request, mentor_name)
             if not allocation:
                 return JsonResponse({"status": "fail", "message": "Team not found"}, status=404)
 
@@ -3658,7 +3621,7 @@ def zero_base(request):
             return JsonResponse({"status": "fail", "message": str(e)}, status=500)
 
     # ==================== GET: DISPLAY PAGE ====================
-    allocation = AllocationResult.objects.filter(mentor_name=mentor_name).first()
+    allocation = _get_mentor_allocation(request, mentor_name)
     if not allocation:
         return render(request, "mentor/review_men/men_doc/zero_paper/zero_base.html")
 
@@ -3722,9 +3685,7 @@ def zero_ppt(request):
     # =====================================================
     # 🔹 GET ALLOCATED TEAM (same as zero_review)
     # =====================================================
-    allocation = AllocationResult.objects.filter(
-        mentor_name=mentor_name
-    ).first()
+    allocation = _get_mentor_allocation(request, mentor_name)
 
     if not allocation:
         print("❌ No team allocated")
@@ -3796,9 +3757,7 @@ def one_ppt(request):
     # =====================================================
     # 🔹 GET ALLOCATED TEAM (same as zero_ppt)
     # =====================================================
-    allocation = AllocationResult.objects.filter(
-        mentor_name=mentor_name
-    ).first()
+    allocation = _get_mentor_allocation(request, mentor_name)
 
     if not allocation:
         print("❌ No team allocated")
@@ -3871,9 +3830,7 @@ def two_ppt(request):
     # =====================================================
     # 🔹 GET ALLOCATED TEAM (same as zero_ppt)
     # =====================================================
-    allocation = AllocationResult.objects.filter(
-        mentor_name=mentor_name
-    ).first()
+    allocation = _get_mentor_allocation(request, mentor_name)
 
     if not allocation:
         print("❌ No team allocated")
@@ -3946,9 +3903,7 @@ def three_ppt(request):
     # =====================================================
     # 🔹 GET ALLOCATED TEAM (same as zero_ppt)
     # =====================================================
-    allocation = AllocationResult.objects.filter(
-        mentor_name=mentor_name
-    ).first()
+    allocation = _get_mentor_allocation(request, mentor_name)
 
     if not allocation:
         print("❌ No team allocated")
