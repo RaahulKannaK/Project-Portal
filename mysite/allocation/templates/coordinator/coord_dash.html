@@ -638,42 +638,83 @@
       <div id="importCsv" class="section">
         <div class="form-section">
           <h4 class="mb-2">📤 Import CSV</h4>
-          <p class="text-muted mb-4">Choose what you want to import, then select whether the file contains new records or updates to existing records.</p>
-          <form method="post" action="{% url 'coordinator_import_csv' %}">
-            {% csrf_token %}
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label class="form-label fw-semibold">Select data type</label>
-                <select class="form-select" name="import_type" id="coordinatorImportType" required>
-                  <option value="">Choose data type</option>
-                  <option value="student">Student</option>
-                  <option value="mentor">Guide / Mentor</option>
-                  <option value="hod">HOD</option>
-                  <option value="team">Team Roster</option>
-                  <option value="allocation">Mentor Allocation</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label fw-semibold">Select operation</label>
-                <select class="form-select" name="mode" required>
-                  <option value="">Choose operation</option>
-                  <option value="new">New Data — add records only</option>
-                  <option value="existing">Existing Data — update matching records only</option>
-                </select>
-              </div>
+          <p class="text-muted mb-4">Select a record type. Its existing data, template and example format will appear below in the same upload layout.</p>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Select data type</label>
+              <select class="form-select" id="coordinatorImportType" onchange="showImportDetails()">
+                <option value="">Choose data type</option>
+                <option value="student">Student</option>
+                <option value="mentor">Guide / Mentor</option>
+                <option value="hod">HOD</option>
+                <option value="team">Team Roster</option>
+                <option value="allocation">Mentor Allocation</option>
+              </select>
             </div>
-            <div class="alert alert-info mt-4 mb-3">
-              <strong>How it works:</strong>
-              <ul class="mb-0 mt-2">
-                <li><strong>Student:</strong> registration / roll number identifies the student.</li>
-                <li><strong>Guide / Mentor:</strong> username or staff ID identifies the mentor; mentor name is required.</li>
-                <li><strong>HOD:</strong> username identifies the HOD.</li>
-                <li><strong>Team Roster:</strong> project title identifies the team.</li>
-                <li><strong>Mentor Allocation:</strong> project title and existing mentor identify the allocation.</li>
-              </ul>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Select operation</label>
+              <select class="form-select" id="coordinatorImportMode" onchange="updateImportUploadLink()">
+                <option value="">Choose operation</option>
+                <option value="new">New Data — add records only</option>
+                <option value="existing">Existing Data — update matching records only</option>
+              </select>
             </div>
-            <button type="submit" class="btn btn-primary">Continue to Upload</button>
-          </form>
+          </div>
+
+          <div id="importDetailsPlaceholder" class="text-center py-5 text-muted">
+            <i class="fas fa-file-import fa-3x mb-3"></i>
+            <p class="mb-0">Choose Student, Guide / Mentor, HOD, Team Roster or Mentor Allocation to view its upload details.</p>
+          </div>
+
+          <div id="importDetailsStudent" class="import-details" style="display:none">
+            <div class="csv-template-card">
+              <i class="fas fa-download"></i><h5>Download CSV Template</h5>
+              <p class="text-muted">Get the correct format before uploading</p>
+              <button type="button" class="btn-download-template" onclick="downloadTemplate('student')"><i class="fas fa-file-csv"></i> Download Template</button>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="mb-0"><i class="fas fa-database me-2 text-primary"></i>Existing Students</h5>
+              <button type="button" class="btn-view-data" onclick="toggleDataView('student')"><i class="fas fa-eye"></i> <span id="studentViewBtnText">View Data</span></button>
+            </div>
+            <div class="stats-bar"><div class="stat-pill"><i class="fas fa-users"></i><div><div class="number">{{ student_count|default:"0" }}</div><div class="label">Total Students</div></div></div></div>
+            <div class="data-table-container" id="studentDataView">
+              {% if students_data %}<div class="table-responsive"><table class="data-table"><thead><tr><th>Student ID</th><th>Name</th><th>CGPA</th><th>Class</th><th>Username</th></tr></thead><tbody>{% for s in students_data %}<tr><td>{{ s.student_id }}</td><td>{{ s.name }}</td><td>{{ s.cgpa }}</td><td>{{ s.clas }}</td><td>{{ s.username }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="text-center text-muted py-3">No student data found.</p>{% endif %}
+            </div>
+            <hr class="my-4"><h5 class="mb-3"><i class="fas fa-upload me-2 text-primary"></i>Upload New Data</h5>
+            <div class="alert alert-info border-0"><strong>Example columns (your CSV headers can be different):</strong><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>student_id</th><th>name</th><th>cgpa</th><th>clas</th><th>password (optional)</th></tr></thead><tbody><tr><td>24UCS201</td><td>Salis</td><td>8.5</td><td>CSE-B</td><td>leave blank for register-number default</td></tr></tbody></table></div><small>Registration / roll number identifies a student. Blank optional fields preserve existing values in Existing Data mode.</small></div>
+          </div>
+
+          <div id="importDetailsMentor" class="import-details" style="display:none">
+            <div class="csv-template-card"><i class="fas fa-download"></i><h5>Download CSV Template</h5><p class="text-muted">Get the correct format before uploading</p><button type="button" class="btn-download-template" onclick="downloadTemplate('mentor')"><i class="fas fa-file-csv"></i> Download Template</button></div>
+            <div class="d-flex justify-content-between align-items-center mb-3"><h5 class="mb-0"><i class="fas fa-database me-2 text-primary"></i>Existing Guides / Mentors</h5><button type="button" class="btn-view-data" onclick="toggleDataView('mentor')"><i class="fas fa-eye"></i> <span id="mentorViewBtnText">View Data</span></button></div>
+            <div class="stats-bar"><div class="stat-pill"><i class="fas fa-chalkboard-teacher"></i><div><div class="number">{{ mentor_count|default:"0" }}</div><div class="label">Total Guides / Mentors</div></div></div></div>
+            <div class="data-table-container" id="mentorDataView">{% if mentors_data %}<div class="table-responsive"><table class="data-table"><thead><tr><th>Username</th><th>Name</th><th>Primary Domain</th><th>Experience</th></tr></thead><tbody>{% for m in mentors_data %}<tr><td>{{ m.username }}</td><td>{{ m.name }}</td><td>{{ m.primary_domain }}</td><td>{{ m.experience }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="text-center text-muted py-3">No mentor data found.</p>{% endif %}</div>
+            <hr class="my-4"><h5 class="mb-3"><i class="fas fa-upload me-2 text-primary"></i>Upload New Data</h5>
+            <div class="alert alert-info border-0"><strong>Example columns (your CSV headers can be different):</strong><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>username (optional)</th><th>name</th><th>primary_domain (optional)</th><th>experience (optional)</th><th>alternative_domains (optional)</th><th>password (optional)</th></tr></thead><tbody><tr><td>10001</td><td>Dr. Smith</td><td>AI</td><td>5</td><td>ML, Data Science</td><td>leave blank for username default</td></tr></tbody></table></div><small>Only Mentor Name is compulsory. If username is blank, it is generated automatically from the next available number.</small></div>
+          </div>
+
+          <div id="importDetailsHod" class="import-details" style="display:none">
+            <div class="csv-template-card"><i class="fas fa-download"></i><h5>Download CSV Template</h5><p class="text-muted">Get the correct format before uploading</p><button type="button" class="btn-download-template" onclick="downloadTemplate('hod')"><i class="fas fa-file-csv"></i> Download Template</button></div>
+            <div class="d-flex justify-content-between align-items-center mb-3"><h5 class="mb-0"><i class="fas fa-database me-2 text-primary"></i>Existing HODs</h5><button type="button" class="btn-view-data" onclick="toggleDataView('hod')"><i class="fas fa-eye"></i> <span id="hodViewBtnText">View Data</span></button></div>
+            <div class="stats-bar"><div class="stat-pill"><i class="fas fa-user-tie"></i><div><div class="number">{{ hod_count|default:"0" }}</div><div class="label">Total HODs</div></div></div></div>
+            <div class="data-table-container" id="hodDataView">{% if hods_data %}<div class="table-responsive"><table class="data-table"><thead><tr><th>Username</th><th>Name</th><th>Department</th></tr></thead><tbody>{% for h in hods_data %}<tr><td>{{ h.username }}</td><td>{{ h.name }}</td><td>{{ h.department }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="text-center text-muted py-3">No HOD data found.</p>{% endif %}</div>
+            <hr class="my-4"><h5 class="mb-3"><i class="fas fa-upload me-2 text-primary"></i>Upload New Data</h5>
+            <div class="alert alert-info border-0"><strong>Example columns (your CSV headers can be different):</strong><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>username</th><th>name</th><th>department</th><th>email (optional)</th><th>phone (optional)</th><th>password (optional)</th></tr></thead><tbody><tr><td>hod_cse</td><td>Dr. Williams</td><td>CSE</td><td>hod@college.edu</td><td>9876543210</td><td>leave blank for username default</td></tr></tbody></table></div></div>
+          </div>
+
+          <div id="importDetailsTeam" class="import-details" style="display:none">
+            <hr class="my-4"><h5>📤 Team Roster Upload</h5><h6>Example columns (your CSV headers can be different):</h6><div class="table-responsive"><table class="table table-sm"><thead><tr><th>project_title</th><th>student_id</th><th>student_name</th><th>student_class</th><th>domain</th></tr></thead><tbody><tr><td>Smart Irrigation</td><td>24UCS201</td><td>Salis</td><td>CSE-B</td><td>IoT</td></tr></tbody></table></div><p class="text-muted">The first student listed for a project becomes the team leader. Blank project titles on following rows are carried down.</p>
+          </div>
+
+          <div id="importDetailsAllocation" class="import-details" style="display:none">
+            <hr class="my-4"><h5>📤 Mentor Allocation Upload</h5><h6>Example columns (your CSV headers can be different):</h6><div class="table-responsive"><table class="table table-sm"><thead><tr><th>project_title</th><th>mentor</th></tr></thead><tbody><tr><td>Smart Irrigation</td><td>10001</td></tr></tbody></table></div><p class="text-muted">Teams and mentors must already exist. New Data creates allocations only for unallocated teams; Existing Data updates saved allocations only.</p>
+          </div>
+
+          <div class="mt-4">
+            <a id="coordinatorStartUpload" class="btn btn-primary disabled" aria-disabled="true" href="#">Upload File</a>
+            <small id="coordinatorImportHint" class="text-muted ms-2">Select data type and operation to continue.</small>
+          </div>
         </div>
       </div>
 
@@ -1216,6 +1257,41 @@
 
       if (window.innerWidth <= 768) {
         document.getElementById('sidebar').classList.remove('active');
+      }
+    }
+
+    function showImportDetails() {
+      const type = document.getElementById('coordinatorImportType').value;
+      document.querySelectorAll('.import-details').forEach(el => el.style.display = 'none');
+      const placeholder = document.getElementById('importDetailsPlaceholder');
+      if (placeholder) placeholder.style.display = type ? 'none' : 'block';
+      const panel = type ? document.getElementById('importDetails' + type.charAt(0).toUpperCase() + type.slice(1)) : null;
+      if (panel) panel.style.display = 'block';
+      updateImportUploadLink();
+    }
+
+    function updateImportUploadLink() {
+      const type = document.getElementById('coordinatorImportType')?.value || '';
+      const mode = document.getElementById('coordinatorImportMode')?.value || '';
+      const link = document.getElementById('coordinatorStartUpload');
+      const hint = document.getElementById('coordinatorImportHint');
+      const routes = {
+        student: "{% url 'upload_student_csv' %}",
+        mentor: "{% url 'upload_mentor_csv' %}",
+        hod: "{% url 'upload_hod_csv' %}",
+        team: "{% url 'upload_team_roster' %}",
+        allocation: "{% url 'upload_allocations_csv' %}"
+      };
+      if (type && mode && routes[type]) {
+        link.href = routes[type] + "?mode=" + mode;
+        link.classList.remove('disabled');
+        link.removeAttribute('aria-disabled');
+        hint.textContent = mode === 'new' ? 'New Data: only new records will be created.' : 'Existing Data: only matching records will be updated.';
+      } else {
+        link.href = '#';
+        link.classList.add('disabled');
+        link.setAttribute('aria-disabled', 'true');
+        hint.textContent = 'Select data type and operation to continue.';
       }
     }
 
