@@ -2757,15 +2757,15 @@ def save_allocations(request):
 
             # Normalize whitespace and case before resolving a team. Older imported
             # project titles can contain repeated spaces or non-breaking spaces.
-            normalized_team = " ".join(team_value.replace("\\u00a0", " ").split()).casefold()
+            normalized_team = " ".join(team_value.replace("\u00a0", " ").split()).casefold()
             team_matches = [
                 team for team in Team.objects.all()
-                if " ".join((team.project_title or "").replace("\\u00a0", " ").split()).casefold()
+                if " ".join((team.project_title or "").replace("\u00a0", " ").split()).casefold()
                 == normalized_team
             ]
             saved_matches = [
                 saved for saved in AllocationResult.objects.all()
-                if " ".join((saved.team_name or "").replace("\\u00a0", " ").split()).casefold()
+                if " ".join((saved.team_name or "").replace("\u00a0", " ").split()).casefold()
                 == normalized_team
             ]
 
