@@ -38,7 +38,7 @@ lxml==6.0.2
 # --- Data & Math ---
 numpy==2.4.0
 pandas==2.3.3
-scikit-learn==1.8.0
+scikit-learn==1.7.0
 scipy==1.17.0
 pytz==2025.2
 python-dateutil==2.9.0.post0
