@@ -962,9 +962,23 @@
 
     function removeRow(btn) {
       const tr = btn.closest('tr');
+      if (!tr) return;
+
+      const teamInput = tr.querySelector('td:nth-child(2) input');
+      const teamName = teamInput?.value?.trim() || 'this allocation row';
+      const confirmed = window.confirm(
+        'Are you sure you want to remove "' + teamName + '"?\n\nChoose OK to remove it, or Cancel to keep the row.'
+      );
+
+      // Do absolutely nothing when the user cancels.
+      if (!confirmed) return;
+
       tr.style.opacity = '0';
       tr.style.transform = 'translateX(20px)';
-      setTimeout(() => tr.remove(), 200);
+      setTimeout(() => {
+        tr.remove();
+        renumberRows();
+      }, 200);
     }
 
     function renumberRows() {
