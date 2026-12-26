@@ -1005,6 +1005,8 @@
 
   <script>
     let rowCounter = 0;
+    const initiallyAllocatedTeams = new Set(INITIAL_ALLOCATIONS.map(item => item.teamName));
+    const deletedTeamNames = new Set();
 
     // ==================== AUTOCOMPLETE COMPONENT ====================
     class AutocompleteInput {
@@ -1233,8 +1235,11 @@
     function removeRow(btn) {
       const tr = btn.closest('tr');
       const teamName = tr.querySelector('input')?.value?.trim() || 'this allocation';
-      if (!window.confirm('Are you sure you want to remove "' + teamName + '" from the allocation list? This change will take effect when you click Save Changes.')) {
+      if (!window.confirm('Are you sure you want to delete the mentor allocation for "' + teamName + '"? This will be permanently removed when you click Save Changes.')) {
         return;
+      }
+      if (initiallyAllocatedTeams.has(teamName)) {
+        deletedTeamNames.add(teamName);
       }
       tr.style.opacity = '0';
       tr.style.transform = 'translateX(20px)';
@@ -1302,12 +1307,12 @@
         }
       });
 
-      if (allocations.length === 0) {
-        showToast('No valid allocations to save', 'error');
+      if (allocations.length === 0 && deletedTeamNames.size === 0) {
+        showToast('No allocation changes to save', 'error');
         return;
       }
 
-      console.log('Saving allocations:', allocations);
+      console.log('Saving allocations:', allocations, 'Deleting:', Array.from(deletedTeamNames));
 
       fetch("{% url 'save_allocations' %}", {
         method: 'POST',
@@ -1315,7 +1320,10 @@
           'Content-Type': 'application/json',
           'X-CSRFToken': getCookie('csrftoken')
         },
-        body: JSON.stringify({ allocations: allocations })
+        body: JSON.stringify({
+          allocations: allocations,
+          deletedTeamNames: Array.from(deletedTeamNames)
+        })
       })
         .then(r => r.json())
         .then(data => {
