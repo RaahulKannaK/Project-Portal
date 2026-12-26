@@ -1,5 +1,6 @@
 
 import json,os,time,re
+from django.urls import reverse
 from django.shortcuts import render,get_object_or_404, redirect # type: ignore
 from django.contrib import messages # type: ignore
 from django.contrib.auth import logout # type: ignore
@@ -7525,7 +7526,7 @@ def _normalize_registration_id(value):
 def _apply_dynamic_import_row(import_type, values):
     """Validate and persist one mapped import row."""
     mode = ""
-    if import_type.startswith(("student_", "mentor_", "hod_")) and (import_type.endswith("_new") or import_type.endswith("_existing")):
+    if import_type.endswith("_new") or import_type.endswith("_existing"):
         import_type, mode = import_type.rsplit("_", 1)
     if import_type == "student":
         sid = _normalize_registration_id(values.get("student_id", ""))
@@ -8075,7 +8076,15 @@ def dynamic_csv_import(request, import_type):
             identity_options = config.get("required_any", [])
             has_identity = not identity_options or any(mapping.get(x) for x in identity_options)
             rows = state.get("rows", [])
-            if not rows or not all(mapping.get(x) for x in config["required"]) or not has_identity:
+            existing_job = ImportJob.objects.filter(
+                pk=state.get("job_id"),
+                created_by=str(request.session.get("coordinator_id")),
+            ).first() if state.get("job_id") else None
+            if existing_job and existing_job.status in ("queued", "processing", "completed"):
+                state["step"] = "processing"
+                request.session[session_key] = {k: v for k, v in state.items() if k != "rows"}
+                request.session.modified = True
+            elif not rows or not all(mapping.get(x) for x in config["required"]) or not has_identity:
                 error = "Please upload a file and map the required identity columns first."
             else:
                 job = ImportJob.objects.filter(
@@ -8346,3 +8355,24 @@ def coordinator_master_upload_choice(request, import_type):
         "upload_kind": import_type,
         "upload_title": labels[import_type],
     })
+
+
+def coordinator_import_csv(request):
+    """Single coordinator entry point for all CSV/XLSX import workflows."""
+    if not request.session.get("coordinator_id"):
+        return redirect("login")
+    if request.method == "POST":
+        import_type = request.POST.get("import_type", "").strip()
+        mode = request.POST.get("mode", "").strip()
+        routes = {
+            "student": "upload_student_csv",
+            "mentor": "upload_mentor_csv",
+            "hod": "upload_hod_csv",
+            "team": "upload_team_roster",
+            "allocation": "upload_allocations_csv",
+        }
+        if import_type not in routes or mode not in ("new", "existing"):
+            messages.error(request, "Select a valid import type and data mode.")
+            return redirect("coordinator_dashboard")
+        return redirect(reverse(routes[import_type]) + "?mode=" + mode)
+    return redirect("coordinator_dashboard")
