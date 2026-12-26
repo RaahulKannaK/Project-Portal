@@ -1576,7 +1576,7 @@ def get_all_data():
             "name": s.name,
             "cgpa": s.cgpa,
             "clas": s.clas,
-            "username": s.student_id if s.student_id not in student_logins else s.student_id,
+            "username": s.student_id,
             "password": student_logins.get(s.student_id, "—"),
         }
         for s in Student.objects.all().iterator(chunk_size=1000)
