@@ -2689,6 +2689,10 @@ def save_allocations(request):
 
         data = json.loads(request.body)
         allocations = data.get("allocations", [])
+        deleted_team_names = [
+            str(name).strip() for name in data.get("deletedTeamNames", [])
+            if str(name).strip()
+        ]
         prepared = []
         errors = []
 
@@ -2731,13 +2735,15 @@ def save_allocations(request):
                 "errors": errors[:20],
             }, status=400)
 
-        if not prepared:
+        if not prepared and not deleted_team_names:
             return JsonResponse({
                 "status": "fail",
-                "message": "Enter at least one complete team and mentor assignment."
+                "message": "Enter at least one complete team and mentor assignment, or remove an existing allocation."
             }, status=400)
 
         with transaction.atomic():
+            if deleted_team_names:
+                AllocationResult.objects.filter(team_name__in=deleted_team_names).delete()
             for team, mentor, alloc in prepared:
                 AllocationResult.objects.update_or_create(
                     team_name=team.project_title,
@@ -2755,7 +2761,8 @@ def save_allocations(request):
         return JsonResponse({
             "status": "success",
             "saved": len(prepared),
-            "message": f"{len(prepared)} manual allocations saved successfully."
+            "deleted": len(deleted_team_names),
+            "message": f"{len(prepared)} allocation(s) saved and {len(deleted_team_names)} removed successfully."
         })
 
     except Exception as e:
