@@ -242,7 +242,54 @@
       background: var(--primary);
       color: var(--text-light);
     }
-  </style>
+  
+
+  /* Keep team information readable on the white document cards. */
+  .main-card .bg-white {
+    color: var(--text-dark) !important;
+  }
+  .main-card .bg-white .text-muted {
+    color: #6c757d !important;
+  }
+  .document-team-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-height: 0;
+    padding: 18px 20px;
+    margin: 0 0 14px;
+    background: #ffffff;
+    color: var(--text-dark);
+    border: 1px solid #eadcf3;
+    border-left: 5px solid var(--primary);
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(50, 20, 70, 0.08);
+  }
+  .document-team-card strong {
+    display: block;
+    color: var(--text-dark);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .document-team-card .document-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+  }
+  .document-team-card .glass-button {
+    margin: 0 !important;
+  }
+  @media (max-width: 576px) {
+    .document-team-card { padding: 15px; }
+    .document-team-card .document-actions { gap: 8px; }
+  }
+
+</style>
 </head>
 <body>
   <div class="dashboard-wrapper">
@@ -315,9 +362,9 @@
           <div id="document" class="action-section">
             <h6>Document View — select a team</h6>
             {% for team in allocated_teams %}
-              <div class="p-3 mb-2 bg-white rounded shadow-sm">
-                <strong>{{ team.team_name }}</strong>
-                <div class="mt-2"><a class="glass-button" href="{% url 'zero_review' %}?team_name={{ team.team_name|urlencode }}" style="margin:4px;">Abstract</a>
+              <div class="document-team-card">
+                <strong>{{ forloop.counter }}. {{ team.team_name }}</strong>
+                <div class="document-actions"><a class="glass-button" href="{% url 'zero_review' %}?team_name={{ team.team_name|urlencode }}" style="margin:4px;">Abstract</a>
                 <a class="glass-button" href="{% url 'zero_base' %}?team_name={{ team.team_name|urlencode }}" style="margin:4px;">Base Paper</a>
                 <a class="glass-button" href="{% url 'zero_ppt' %}?team_name={{ team.team_name|urlencode }}" style="margin:4px;">PPT</a></div>
               </div>
