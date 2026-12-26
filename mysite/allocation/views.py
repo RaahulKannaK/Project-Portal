@@ -7521,7 +7521,7 @@ def _normalize_registration_id(value):
 def _apply_dynamic_import_row(import_type, values):
     """Validate and persist one mapped import row."""
     mode = ""
-    if import_type.endswith("_new") or import_type.endswith("_existing"):
+    if import_type.startswith(("student_", "mentor_", "hod_")) and (import_type.endswith("_new") or import_type.endswith("_existing")):
         import_type, mode = import_type.rsplit("_", 1)
     if import_type == "student":
         sid = _normalize_registration_id(values.get("student_id", ""))
@@ -7616,23 +7616,50 @@ def _apply_dynamic_import_row(import_type, values):
                 next_number += 1
             username = str(next_number)
 
+        if mode == "new" and not (values.get("username") or "").strip():
+            if Mentor.objects.filter(name__iexact=mentor_name).exists():
+                raise ValueError("A mentor with this name already exists. Choose Existing Data and map the username if needed.")
+
         experience_value = (values.get("experience") or "").strip()
-        experience = int(float(experience_value)) if experience_value else 0
-        if experience < 0:
+        experience = int(float(experience_value)) if experience_value else None
+        if experience is not None and experience < 0:
             raise ValueError("Experience cannot be negative.")
 
-        Mentor.objects.update_or_create(
-            username=username,
-            defaults={
-                "name": mentor_name, "primary_domain": (values.get("primary_domain") or "").strip(),
-                "experience": experience,
-                "alternative_domains": (values.get("alternative_domains") or "").strip() or None,
-            },
-        )
-        Mentor_Login.objects.update_or_create(
-            username=username,
-            defaults={"name": mentor_name, "password": values.get("password") or username},
-        )
+        if mode == "existing":
+            updates = {"name": mentor_name}
+            primary_domain = (values.get("primary_domain") or "").strip()
+            alternative_domains = (values.get("alternative_domains") or "").strip()
+            if primary_domain:
+                updates["primary_domain"] = primary_domain
+            if experience is not None:
+                updates["experience"] = experience
+            if alternative_domains:
+                updates["alternative_domains"] = alternative_domains
+            Mentor.objects.filter(username=username).update(**updates)
+            login = Mentor_Login.objects.filter(username=username).first()
+            if login:
+                login.name = mentor_name
+                login_fields = ["name"]
+                if (values.get("password") or "").strip():
+                    login.password = values["password"].strip()
+                    login_fields.append("password")
+                login.save(update_fields=login_fields)
+            else:
+                Mentor_Login.objects.create(
+                    username=username, name=mentor_name,
+                    password=(values.get("password") or username),
+                )
+        else:
+            Mentor.objects.create(
+                username=username, name=mentor_name,
+                primary_domain=(values.get("primary_domain") or "").strip(),
+                experience=experience if experience is not None else 0,
+                alternative_domains=(values.get("alternative_domains") or "").strip() or None,
+            )
+            Mentor_Login.objects.create(
+                username=username, name=mentor_name,
+                password=(values.get("password") or username),
+            )
     elif import_type == "hod":
         username = (values.get("username") or "").strip()
         hod_name = (values.get("name") or "").strip()
@@ -7643,17 +7670,37 @@ def _apply_dynamic_import_row(import_type, values):
             raise ValueError("HOD already exists. Choose Existing Data to update this HOD.")
         if mode == "existing" and not existing_hod:
             raise ValueError("HOD not found. Choose New Data to create this HOD.")
-        HOD.objects.update_or_create(
-            username=username,
-            defaults={
-                "name": hod_name, "department": values.get("department") or "CSE",
-                "email": values.get("email") or None, "phone": values.get("phone") or None,
-            },
-        )
-        HOD_Login.objects.update_or_create(
-            username=username,
-            defaults={"name": hod_name, "password": values.get("password") or username},
-        )
+        if mode == "existing":
+            updates = {"name": hod_name}
+            for field in ("department", "email", "phone"):
+                field_value = (values.get(field) or "").strip()
+                if field_value:
+                    updates[field] = field_value
+            HOD.objects.filter(username=username).update(**updates)
+            login = HOD_Login.objects.filter(username=username).first()
+            if login:
+                login.name = hod_name
+                login_fields = ["name"]
+                if (values.get("password") or "").strip():
+                    login.password = values["password"].strip()
+                    login_fields.append("password")
+                login.save(update_fields=login_fields)
+            else:
+                HOD_Login.objects.create(
+                    username=username, name=hod_name,
+                    password=(values.get("password") or username),
+                )
+        else:
+            HOD.objects.create(
+                username=username, name=hod_name,
+                department=(values.get("department") or "CSE").strip(),
+                email=(values.get("email") or "").strip() or None,
+                phone=(values.get("phone") or "").strip() or None,
+            )
+            HOD_Login.objects.create(
+                username=username, name=hod_name,
+                password=(values.get("password") or username),
+            )
     elif import_type in ("team_new", "team_existing"):
         title = (values.get("project_title") or "").strip()
         leader_id = _normalize_registration_id(values.get("leader_id", ""))
