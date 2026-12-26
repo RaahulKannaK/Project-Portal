@@ -1339,13 +1339,13 @@
       let filename = '';
 
       if (type === 'student') {
-        csvContent = 'student_id,name,cgpa,clas,username,password\n24UCS201,Salis,8.5,CSE-B,salis_24,pass123\n24UCS202,Rahul,9.0,CSE-A,rahul_24,pass456';
+        csvContent = 'student_id,name,cgpa,clas,password\\n24UCS201,Salis,8.5,CSE-B,\\n24UCS202,Rahul,9.0,CSE-A,';
         filename = 'student_template.csv';
       } else if (type === 'mentor') {
-        csvContent = 'username,name,primary_domain,experience,alternative_domains,password\nmentor001,Dr. Smith,AI,5,"ML,DL,Data Science",mentor123\nmentor002,Dr. Jones,Web Dev,3,"React,Node.js",mentor456';
+        csvContent = 'username,name,primary_domain,experience,alternative_domains,password\\n,Dr. Smith,AI,5,\\"ML,DL,Data Science\\",\\n,Dr. Jones,Web Dev,3,\\"React,Node.js\\",';
         filename = 'mentor_template.csv';
       } else if (type === 'hod') {
-        csvContent = 'username,name,password\nhod_cse,Dr. Williams,hod123\nhod_it,Dr. Brown,hod456';
+        csvContent = 'username,name,department,email,phone,password\\nhod_cse,Dr. Williams,CSE,hod@college.edu,9876543210,\\nhod_it,Dr. Brown,IT,hodit@college.edu,9876543211,';
         filename = 'hod_template.csv';
       }
 
