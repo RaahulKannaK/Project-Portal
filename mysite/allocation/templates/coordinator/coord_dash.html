@@ -681,7 +681,7 @@
             <div class="data-table-container" id="studentDataView">
               {% if students_data %}<div class="table-responsive"><table class="data-table"><thead><tr><th>Student ID</th><th>Name</th><th>CGPA</th><th>Class</th><th>Username</th></tr></thead><tbody>{% for s in students_data %}<tr><td>{{ s.student_id }}</td><td>{{ s.name }}</td><td>{{ s.cgpa }}</td><td>{{ s.clas }}</td><td>{{ s.username }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="text-center text-muted py-3">No student data found.</p>{% endif %}
             </div>
-            <hr class="my-4"><h5 class="mb-3"><i class="fas fa-upload me-2 text-primary"></i>Upload New Data</h5>
+            <hr class="my-4"><h5 class="mb-3 import-upload-heading"><i class="fas fa-upload me-2 text-primary"></i>Upload New Data</h5>
             <div class="alert alert-info border-0"><strong>Example columns (your CSV headers can be different):</strong><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>student_id</th><th>name</th><th>cgpa</th><th>clas</th><th>password (optional)</th></tr></thead><tbody><tr><td>24UCS201</td><td>Salis</td><td>8.5</td><td>CSE-B</td><td>leave blank for register-number default</td></tr></tbody></table></div><small>Registration / roll number identifies a student. Blank optional fields preserve existing values in Existing Data mode.</small></div>
           </div>
 
@@ -1275,6 +1275,23 @@
       const mode = document.getElementById('coordinatorImportMode')?.value || '';
       const link = document.getElementById('coordinatorStartUpload');
       const hint = document.getElementById('coordinatorImportHint');
+      const labels = {student:'student', mentor:'mentor', hod:'hod'};
+      ['student','mentor','hod'].forEach(key => {
+        const panel = document.getElementById('importDetails' + key.charAt(0).toUpperCase() + key.slice(1));
+        const data = document.getElementById(key + 'DataView');
+        const buttonText = document.getElementById(key + 'ViewBtnText');
+        const uploadHeading = panel ? panel.querySelector('.import-upload-heading') : null;
+        if (data && buttonText) {
+          if (mode === 'existing') {
+            data.classList.add('active');
+            buttonText.textContent = 'Hide Data';
+          } else {
+            data.classList.remove('active');
+            buttonText.textContent = 'View Data';
+          }
+        }
+        if (uploadHeading) uploadHeading.textContent = mode === 'existing' ? 'Upload Existing Data for Updates' : 'Upload New Data';
+      });
       const routes = {
         student: "{% url 'upload_student_csv' %}",
         mentor: "{% url 'upload_mentor_csv' %}",
