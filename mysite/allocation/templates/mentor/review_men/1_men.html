@@ -331,38 +331,49 @@
         <div class="main-card gradient-teal">
           <i class="fas fa-trophy"></i>
           <h6>First Review Details</h6>
-          <p>Check First Review Details and handle tasks for your teams.</p>
-
-          <!-- Dynamic Action Buttons -->
+          <p>Manage review documents and marks for each team assigned to you.</p>
+          <div class="mb-3">
+            <strong>Assigned teams: {{ team_count }}</strong>
+          </div>
           <div class="review-action-buttons">
-            <button class="glass-button active" onclick="showAction('status')">Status of the Team</button>
-            <button class="glass-button" onclick="showAction('document')">Document View</button>
-            <button class="glass-button" onclick="showAction('allocate')">Mark Allocate</button>
-            <button class="glass-button" onclick="showAction('marks')">Review Total Marks</button>
+            <button class="glass-button active" onclick="showAction('status', this)">Team List</button>
+            <button class="glass-button" onclick="showAction('document', this)">Document View</button>
+            <button class="glass-button" onclick="showAction('allocate', this)">Mark Allocate</button>
           </div>
 
-          <!-- Action Sections -->
           <div id="status" class="action-section active">
-            <p>Current status of your team is displayed here.</p>
-            <a href="#" class="glass-button" style="padding:5px 10px; font-size:0.9rem;">Check</a>
+            <h6>Teams assigned to you</h6>
+            {% for team in allocated_teams %}
+              <div class="p-3 mb-2 bg-white rounded shadow-sm">
+                <strong>{{ forloop.counter }}. {{ team.team_name }}</strong>
+                <div class="small text-muted">{{ team.team_domain }} · {{ team.team_members|length }} members</div>
+                <div class="small">{{ team.team_members|join:", " }}</div>
+              </div>
+            {% empty %}
+              <p>No teams are currently allocated to your account.</p>
+            {% endfor %}
           </div>
 
           <div id="document" class="action-section">
-            <p>View documents uploaded by the team.</p>
-            <a href="{% url 'one_ppt' %}" class="glass-button" style="padding:5px 10px; font-size:0.9rem;">View</a>
+            <h6>Document View — select a team</h6>
+            {% for team in allocated_teams %}
+              <div class="p-3 mb-2 bg-white rounded shadow-sm">
+                <strong>{{ team.team_name }}</strong>
+                <div class="mt-2"><a class="glass-button" href="{% url 'one_ppt' %}?team_name={{ team.team_name|urlencode }}" style="margin:4px;">PPT</a></div>
+              </div>
+            {% empty %}
+              <p>No allocated teams available.</p>
+            {% endfor %}
           </div>
 
           <div id="allocate" class="action-section">
-            <p>Allocate scores and tasks to your team.</p>
-            <a href="{% url 'one_ma' team_name=team_name %}" class="glass-button" style="padding:5px 10px; font-size:0.9rem;">
-              {{ team_name }}
-            </a>
-
-          </div>
-
-          <div id="marks" class="action-section">
-            <p>View overall scores of the team.</p>
-            <a href="#" class="glass-button" style="padding:5px 10px; font-size:0.9rem;">View</a>
+            <h6>Mark Allocation — select a team</h6>
+            <p>Open the individual assessment sheet for the required team.</p>
+            {% for team in allocated_teams %}
+              <a href="{% url 'one_ma' team_name=team.team_name %}" class="glass-button d-inline-block m-1">{{ team.team_name }}</a>
+            {% empty %}
+              <p>No allocated teams available.</p>
+            {% endfor %}
           </div>
         </div>
       </div>
