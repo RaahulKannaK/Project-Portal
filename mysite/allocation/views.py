@@ -2759,25 +2759,8 @@ def save_allocations(request):
             if len(team_matches) != 1:
                 errors.append(f"Row {index}: team '{team_value}' was not found or is ambiguous.")
                 continue
-            # Existing allocations may pre-date the roster importer. Allow their
-            # mentor/domain edits, but require a complete roster for a brand-new allocation.
-            existing_allocation = AllocationResult.objects.filter(
-                team_name__iexact=team_matches[0].project_title
-            ).exists()
-            if (
-                not existing_allocation
-                and (
-                    not team_matches[0].leader_id
-                    or not team_matches[0].members
-                    or not team_matches[0].member_names
-                )
-            ):
-                errors.append(
-                    f"Row {index}: team '{team_value}' has no complete roster. "
-                    "Upload its leader and members before creating a new allocation."
-                )
-                continue
-
+            # Manual mentor assignment only needs an existing team and mentor.
+            # Team roster and both domain fields are optional for this workflow.
             # Resolve by either mentor name or staff username, ignoring case and
             # accidental leading/trailing/multiple whitespace in imported names.
             normalized_mentor = " ".join(mentor_value.split()).casefold()
