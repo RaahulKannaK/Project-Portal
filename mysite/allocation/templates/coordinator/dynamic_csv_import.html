@@ -69,7 +69,21 @@
       {% if job_info %}
         {% if job_info.status == "completed" %}
           <div class="alert alert-success"><strong>Import completed.</strong> {{ job_info.imported }} records imported and {{ job_info.skipped }} skipped out of {{ job_info.total_rows }} rows.</div>
-          {% if job_info.errors != "[]" %}<div class="alert alert-warning"><strong>Row issues (up to 200 recorded):</strong><pre class="mb-0 text-wrap">{{ job_info.errors }}</pre></div>{% endif %}
+          {% if job_info_errors %}
+            <div class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <strong><i class="fas fa-exclamation-triangle me-1"></i>{{ job_info_errors|length }} row issue(s)</strong>
+              <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="collapse" data-bs-target="#importRowIssues" aria-expanded="false" aria-controls="importRowIssues" title="View row issues">
+                <i class="fas fa-eye me-1"></i>View issues
+              </button>
+            </div>
+            <div class="collapse mb-3" id="importRowIssues">
+              <div class="card card-body p-2">
+                <ul class="mb-0 small">
+                  {% for issue in job_info_errors %}<li class="mb-1">{{ issue }}</li>{% endfor %}
+                </ul>
+              </div>
+            </div>
+          {% endif %}
           <a class="btn btn-primary" href="{% url 'coordinator_dashboard' %}">Return to dashboard</a>
         {% else %}
           <p class="text-muted">Your upload is saved safely in the database. This page processes small batches so other users can continue using the portal.</p>
