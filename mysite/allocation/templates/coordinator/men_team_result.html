@@ -960,6 +960,9 @@
       if (firstInput) firstInput.focus();
     }
 
+    // Track persisted rows removed from the editor so Save Changes can delete them.
+    const deletedTeamNames = new Set();
+
     function removeRow(btn) {
       const tr = btn.closest('tr');
       if (!tr) return;
@@ -970,8 +973,14 @@
         'Are you sure you want to remove "' + teamName + '"?\n\nChoose OK to remove it, or Cancel to keep the row.'
       );
 
-      // Do absolutely nothing when the user cancels.
+      // Cancel must leave the row and pending deletion list untouched.
       if (!confirmed) return;
+
+      if (teamName && INITIAL_ALLOCATIONS.some(
+        allocation => allocation.teamName.toLowerCase() === teamName.toLowerCase()
+      )) {
+        deletedTeamNames.add(teamName);
+      }
 
       tr.style.opacity = '0';
       tr.style.transform = 'translateX(20px)';
@@ -1007,12 +1016,12 @@
       const rows = document.querySelectorAll('#editTableBody tr');
       const allocations = [];
 
-      rows.forEach(row => {
+      rows.forEach((row, index) => {
         const inputs = row.querySelectorAll('input');
-        const team = inputs[0]?.value?.trim();
-        const teamDomain = inputs[1]?.value?.trim();
-        const mentorDomain = inputs[2]?.value?.trim();
-        const mentor = inputs[3]?.value?.trim();
+        const team = inputs[0]?.value?.trim() || '';
+        const teamDomain = inputs[1]?.value?.trim() || '';
+        const mentorDomain = inputs[2]?.value?.trim() || '';
+        const mentor = inputs[3]?.value?.trim() || '';
 
         if (team || mentor) {
           allocations.push({
@@ -1024,7 +1033,11 @@
         }
       });
 
-      console.log('Saving allocations:', allocations);
+      const saveButton = document.querySelector('.actions-bar .btn-save');
+      if (saveButton) {
+        saveButton.disabled = true;
+        saveButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Saving...';
+      }
 
       fetch("{% url 'save_allocations' %}", {
         method: 'POST',
@@ -1032,18 +1045,32 @@
           'Content-Type': 'application/json',
           'X-CSRFToken': '{{ csrf_token }}'
         },
-        body: JSON.stringify({ allocations: allocations })
+        body: JSON.stringify({
+          allocations: allocations,
+          deletedTeamNames: Array.from(deletedTeamNames)
+        })
       })
-        .then(r => r.json())
-        .then(data => {
-          if (data.status === 'success') {
-            showToast('Changes saved successfully!', 'success');
-          } else {
-            showToast('Error: ' + data.message, 'error');
+        .then(async response => {
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || data.status !== 'success') {
+            const details = Array.isArray(data.errors) ? data.errors.join('\n') : '';
+            throw new Error([data.message || ('Save failed (HTTP ' + response.status + ').'), details].filter(Boolean).join('\n'));
           }
+          return data;
+        })
+        .then(data => {
+          showToast(data.message || 'Changes saved successfully. Refreshing allocations...', 'success');
+          // Reload from the database without rerunning ML, so the saved list is accurate.
+          setTimeout(() => {
+            window.location.href = "{% url 'run_allocation' %}?saved=1";
+          }, 700);
         })
         .catch(err => {
-          showToast('Network error: ' + err.message, 'error');
+          showToast(err.message || 'Unable to save allocations.', 'error');
+          if (saveButton) {
+            saveButton.disabled = false;
+            saveButton.innerHTML = '<i class="fas fa-save me-2"></i>Save Changes';
+          }
         });
     }
 
