@@ -2522,11 +2522,61 @@ from .models import Team, Mentor, AllocationResult
 
 def allocate_view(request):
     """
-    Run ML allocation, then deliberately refresh the database connection before
-    persisting results. TiDB/Render can close an idle MySQL socket while the
-    CPU-heavy ML calculation is running.
+    Show saved allocations on refresh, and run ML only for the explicit
+    allocation action. This prevents a page refresh after manual edits from
+    silently overwriting those edits with a fresh ML result.
     """
     from django.db import close_old_connections, transaction
+
+    # A successful manual save redirects here in saved mode. Read the database
+    # as the source of truth instead of running the ML allocator again.
+    if request.GET.get("saved") == "1":
+        teams_qs = list(Team.objects.all())
+        teams_data = [{
+            "id": team.id,
+            "name": team.project_title,
+            "domain": team.domain,
+            "member_names": team.member_names or "",
+            "members": team.members or "",
+            "leader_id": team.leader_id or "",
+        } for team in teams_qs]
+
+        mentors_qs = list(Mentor.objects.all())
+        mentors_data = []
+        for mentor in mentors_qs:
+            alt_list = [
+                domain.strip()
+                for domain in (mentor.alternative_domains or "").split(",")
+                if domain.strip()
+            ]
+            mentors_data.append({
+                "id": mentor.id,
+                "name": mentor.name,
+                "domain": mentor.primary_domain,
+                "alt_domains": json.dumps(alt_list),
+            })
+
+        saved_rows = list(AllocationResult.objects.all().order_by("team_name"))
+        allocations = [{
+            "team_name": row.team_name,
+            "team_domain": row.team_domain,
+            "mentor_name": row.mentor_name,
+            "mentor_domain": row.mentor_domain,
+            "similarity_score": row.similarity_score,
+            "experience": row.experience,
+            "reason": row.reason,
+        } for row in saved_rows]
+        avg_similarity = round(
+            sum(float(row.similarity_score or 0) for row in saved_rows) / len(saved_rows), 1
+        ) if saved_rows else 0
+
+        return render(request, "coordinator/men_team_result.html", {
+            "allocations": allocations,
+            "teams_data": teams_data,
+            "mentors_data": mentors_data,
+            "avg_similarity": avg_similarity,
+            "mentors_missing": not bool(mentors_qs),
+        })
 
     # Read all input data up front so no lazy QuerySet is evaluated after ML work.
     teams_qs = list(Team.objects.all())
