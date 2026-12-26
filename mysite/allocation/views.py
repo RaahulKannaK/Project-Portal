@@ -7503,8 +7503,17 @@ def _normalize_registration_id(value):
         try:
             number = Decimal(raw)
             if number.is_finite() and number == number.to_integral_value():
+                if "e" in raw.lower():
+                    # A short value such as 7.11723E+11 is already rounded by
+                    # the source export; the missing digits cannot be recovered.
+                    mantissa = raw.lower().split("e", 1)[0].lstrip("+-").replace(".", "")
+                    if len(mantissa.lstrip("0")) < 11:
+                        raise ValueError(
+                            "Registration number is rounded in scientific notation. "
+                            "Re-export the Excel column as Text or paste the full registration numbers before uploading."
+                        )
                 return format(number.quantize(Decimal("1")), "f")
-        except (InvalidOperation, ValueError):
+        except InvalidOperation:
             pass
     return raw
 
