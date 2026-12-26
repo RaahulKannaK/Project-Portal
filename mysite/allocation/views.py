@@ -8299,6 +8299,12 @@ def dynamic_csv_import(request, import_type):
         job_info = ImportJob.objects.filter(
             pk=job_id, created_by=str(request.session.get("coordinator_id"))
         ).first()
+    job_info_errors = []
+    if job_info and job_info.errors:
+        try:
+            job_info_errors = json.loads(job_info.errors)
+        except (TypeError, ValueError):
+            job_info_errors = [str(job_info.errors)]
     headers = state.get("headers", [])
     mapping = state.get("mapping", {})
     preview_rows = state.get("rows", [])[:8]
@@ -8328,6 +8334,7 @@ def dynamic_csv_import(request, import_type):
         "row_errors": row_errors[:20],
         "job_id": job_id,
         "job_info": job_info,
+        "job_info_errors": job_info_errors,
         "back_url": "coordinator_dashboard",
         "upload_mode": team_mode,
         "upload_mode_label": "New Data — add records only" if team_mode == "new" else "Existing Data — update matching records only",
