@@ -34,8 +34,8 @@ body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink
 <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
 <div>
 <div class="small text-uppercase fw-bold mb-2" style="letter-spacing:.12em;color:#a7f3d0">Coordinator workspace</div>
-<h2 class="fw-bold mb-2">{% if upload_kind == "allocation" %}Mentor Allocation Upload{% else %}Team Roster Upload{% endif %}</h2>
-<p class="mb-0">{% if upload_kind == "allocation" %}Connect existing mentors to project teams already saved in the portal.{% else %}Create or update project teams and their complete member lists.{% endif %}</p>
+<h2 class="fw-bold mb-2">{% if upload_kind == "allocation" %}Mentor Allocation Upload{% elif upload_kind == "student" %}Student Import{% elif upload_kind == "mentor" %}Mentor Import{% elif upload_kind == "hod" %}HOD Import{% else %}Team Roster Upload{% endif %}</h2>
+<p class="mb-0">{% if upload_kind == "allocation" %}Connect existing mentors to project teams already saved in the portal.{% elif upload_kind == "student" %}Choose whether this file contains new student accounts or updates to existing students.{% elif upload_kind == "mentor" %}Choose whether this file contains new mentor accounts or updates to existing mentors.{% elif upload_kind == "hod" %}Choose whether this file contains new HOD accounts or updates to existing HODs.{% else %}Create or update project teams and their complete member lists.{% endif %}</p>
 </div>
 <a href="{% url 'coordinator_dashboard' %}" class="btn btn-back">← Back to dashboard</a>
 </div>
@@ -56,21 +56,21 @@ body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink
 </div>
 {% endif %}
 
-<p class="text-muted mb-3">{% if upload_kind == "allocation" %}Choose how this file should affect saved mentor assignments.{% else %}Choose whether this file creates new team records or updates existing team rosters.{% endif %}</p>
+<p class="text-muted mb-3">{% if upload_kind == "allocation" %}Choose how this file should affect saved mentor assignments.{% elif upload_kind == "student" or upload_kind == "mentor" or upload_kind == "hod" %}Choose whether this file should create accounts or update accounts already in the database.{% else %}Choose whether this file creates new team records or updates existing team rosters.{% endif %}</p>
 <div class="row g-4">
 <div class="col-md-6"><div class="card choice-card"><div class="card-body d-flex flex-column">
 <div class="step mb-3">ADD RECORDS</div><h4 class="fw-bold">New Data</h4>
-<p class="text-muted flex-grow-1">{% if upload_kind == "allocation" %}Create mentor allocations only for teams that currently have no saved allocation. Existing allocations are protected from accidental overwrite.{% else %}Create teams that do not already exist. If a project title is already saved, that row is reported as a duplicate.{% endif %}</p>
+<p class="text-muted flex-grow-1">{% if upload_kind == "allocation" %}Create mentor allocations only for teams that currently have no saved allocation. Existing allocations are protected from accidental overwrite.{% elif upload_kind == "student" %}Create only students whose registration numbers do not exist yet. Existing students are rejected and never overwritten.{% elif upload_kind == "mentor" %}Create only new mentor accounts. Existing mentor usernames are rejected and never overwritten.{% elif upload_kind == "hod" %}Create only new HOD accounts. Existing HOD usernames are rejected and never overwritten.{% else %}Create teams that do not already exist. If a project title is already saved, that row is reported as a duplicate.{% endif %}</p>
 <a class="btn btn-primary" href="{% if upload_kind == 'allocation' %}{% url 'upload_allocations_csv' %}{% else %}{% url 'upload_team_roster' %}{% endif %}?mode=new">Continue with New Data</a>
 </div></div></div>
 <div class="col-md-6"><div class="card choice-card"><div class="card-body d-flex flex-column">
 <div class="step mb-3">UPDATE RECORDS</div><h4 class="fw-bold">Existing Data</h4>
-<p class="text-muted flex-grow-1">{% if upload_kind == "allocation" %}Update mentor allocations only for teams that already have a saved allocation. Teams without an allocation are reported and left unchanged.{% else %}Update the leader and member list for matching project titles. Any saved mentor allocation remains unchanged.{% endif %}</p>
+<p class="text-muted flex-grow-1">{% if upload_kind == "allocation" %}Update mentor allocations only for teams that already have a saved allocation. Teams without an allocation are reported and left unchanged.{% elif upload_kind == "student" %}Update only students whose registration numbers already exist. Unknown registration numbers are rejected; blank fields preserve saved values.{% elif upload_kind == "mentor" %}Update only existing mentors. Map their username / staff ID, or use a unique mentor name when no username is supplied. Unknown mentors are rejected.{% elif upload_kind == "hod" %}Update only HODs whose usernames already exist. Unknown usernames are rejected.{% else %}Update the leader and member list for matching project titles. Any saved mentor allocation remains unchanged.{% endif %}</p>
 <a class="btn btn-outline-primary" href="{% if upload_kind == 'allocation' %}{% url 'upload_allocations_csv' %}{% else %}{% url 'upload_team_roster' %}{% endif %}?mode=existing">Continue with Existing Data</a>
 </div></div></div>
 </div>
 <div class="alert alert-light border mt-4 mb-0">
-{% if upload_kind == "allocation" %}<strong>Step 2 · Mentor allocation:</strong> This upload only connects an existing Mentor record to an existing Team record. It does not create teams, create mentors or run ML allocation.{% else %}<strong>Next step:</strong> After team records are saved, open Allocate Mentor Hub and upload the mentor allocation file.{% endif %}
+{% if upload_kind == "allocation" %}<strong>Step 2 · Mentor allocation:</strong> This upload only connects an existing Mentor record to an existing Team record. It does not create teams, create mentors or run ML allocation.{% elif upload_kind == "student" or upload_kind == "mentor" or upload_kind == "hod" %}<strong>Safety:</strong> New Data and Existing Data are separate operations. Rows that do not match the selected mode are reported as errors and are not silently converted into creates or updates.{% else %}<strong>Next step:</strong> After team records are saved, open Allocate Mentor Hub and upload the mentor allocation file.{% endif %}
 </div>
 </main>
 </body>
