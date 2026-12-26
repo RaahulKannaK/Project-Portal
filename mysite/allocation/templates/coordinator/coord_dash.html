@@ -746,14 +746,7 @@
             </div>
           </div>
 
-          <form method="post" enctype="multipart/form-data" action="{% url 'upload_student_csv' %}">
-            {% csrf_token %}
-            <div class="mb-4">
-              <label class="form-label">Select CSV File</label>
-              <input type="file" name="file" accept=".csv" class="form-control" required>
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Upload to System</button>
-          </form>
+          <div class="d-grid"><a class="btn btn-primary w-100" href="{% url 'coordinator_student_upload_choice' %}">Open Student Import — Choose New / Existing Data</a></div>
 
           {% if show_student_results %}
             <div class="mt-5">
@@ -909,14 +902,7 @@
             <small class="text-muted">* alternative_domains and password are optional. If password is omitted, username is used as the initial password.</small>
           </div>
 
-          <form method="post" enctype="multipart/form-data" action="{% url 'upload_mentor_csv' %}">
-            {% csrf_token %}
-            <div class="mb-4">
-              <label class="form-label">Select CSV File</label>
-              <input type="file" name="file" accept=".csv" class="form-control" required>
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Upload to System</button>
-          </form>
+          <div class="d-grid"><a class="btn btn-primary w-100" href="{% url 'coordinator_mentor_upload_choice' %}">Open Mentor Import — Choose New / Existing Data</a></div>
 
           {% if show_mentor_results %}
             <div class="mt-5">
@@ -1065,14 +1051,7 @@
             </div>
           </div>
 
-          <form method="post" enctype="multipart/form-data" action="{% url 'upload_hod_csv' %}">
-            {% csrf_token %}
-            <div class="mb-4">
-              <label class="form-label">Select CSV File</label>
-              <input type="file" name="file" accept=".csv" class="form-control" required>
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Upload to System</button>
-          </form>
+          <div class="d-grid"><a class="btn btn-primary w-100" href="{% url 'coordinator_hod_upload_choice' %}">Open HOD Import — Choose New / Existing Data</a></div>
 
           {% if show_hod_results %}
             <div class="mt-5">
