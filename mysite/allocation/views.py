@@ -2743,6 +2743,32 @@ def save_allocations(request):
             str(name).strip() for name in data.get("deletedTeamNames", [])
             if str(name).strip()
         ]
+
+        # Deletion is an independent operation. Do not let unrelated invalid
+        # rows in the editor prevent a coordinator from removing a confirmed row.
+        if deleted_team_names and data.get("deleteOnly", False):
+            from django.db import transaction
+            deleted_keys = {
+                " ".join(name.replace("\u00a0", " ").split()).casefold()
+                for name in deleted_team_names
+            }
+            deleted_count = 0
+            with transaction.atomic():
+                for saved in AllocationResult.objects.all():
+                    saved_key = " ".join(
+                        (saved.team_name or "").replace("\u00a0", " ").split()
+                    ).casefold()
+                    if saved_key in deleted_keys:
+                        saved.delete()
+                        deleted_count += 1
+
+            return JsonResponse({
+                "status": "success",
+                "saved": 0,
+                "deleted": deleted_count,
+                "message": f"{deleted_count} allocation(s) removed successfully."
+            })
+
         prepared = []
         errors = []
 
