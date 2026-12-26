@@ -8317,15 +8317,9 @@ def dynamic_csv_import(request, import_type):
         "row_errors": row_errors[:20],
         "job_id": job_id,
         "job_info": job_info,
-        "back_url": (
-            "coordinator_upload_choice" if import_type == "team"
-            else "coordinator_allocation_upload_choice" if import_type == "allocation"
-            else "coordinator_student_upload_choice" if import_type == "student"
-            else "coordinator_mentor_upload_choice" if import_type == "mentor"
-            else "coordinator_hod_upload_choice" if import_type == "hod"
-            else "coordinator_dashboard"
-        ),
+        "back_url": "coordinator_dashboard",
         "upload_mode": team_mode,
+        "upload_mode_label": "New Data — add records only" if team_mode == "new" else "Existing Data — update matching records only",
     })
 
 
