@@ -41,7 +41,7 @@
   <div class="card import-card"><div class="card-body">
     <div class="d-flex flex-wrap gap-2 mb-3"><span class="badge text-bg-success step-pill">1. Upload</span><span class="badge text-bg-success step-pill">2. Map columns</span><span class="badge text-bg-success step-pill">3. Preview and import</span></div>
     {% if step == "upload" %}
-      <h5>Upload your existing CSV or Excel file</h5><p class="text-muted">Column names do not need to match our template. We will detect them in the next step.</p>
+      <h5>{% if upload_mode == "existing" %}Upload Existing Data for Updates{% else %}Upload New Data{% endif %}</h5><p class="text-muted">{% if upload_mode == "existing" %}Your current saved records are shown in the Coordinator Dashboard. Upload a file containing matching identity values to update those records only. Records not already in the database will be skipped.{% else %}Upload records that are not already in the database. Existing records will not be overwritten. Column names do not need to match our template; we will detect them in the next step.{% endif %}</p>
       {% if import_type == "student" or import_type == "mentor" or import_type == "hod" %}<p><a class="btn btn-outline-secondary btn-sm mb-3" href="{% url 'download_csv_template' import_type %}">Download {{ import_label }} CSV Template</a></p>{% endif %}
       <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="upload"><input class="form-control mb-3" type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required><button class="btn btn-primary">Upload and detect columns</button></form>
     {% elif step == "map" %}
