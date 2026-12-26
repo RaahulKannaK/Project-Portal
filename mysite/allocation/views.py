@@ -7889,6 +7889,17 @@ def dynamic_csv_import(request, import_type):
         team_mode = "new" if import_type in ("student", "mentor", "hod", "team", "allocation") else ""
     session_key = "dynamic_csv_" + import_type + ("_" + team_mode if team_mode else "")
     state = request.session.get(session_key, {})
+    # A completed job belongs to the previous upload. Do not show its result as
+    # soon as the coordinator selects this import type/mode again.
+    if request.method == "GET" and state.get("job_id") and state.get("step") == "processing":
+        previous_job = ImportJob.objects.filter(
+            pk=state.get("job_id"),
+            created_by=str(request.session.get("coordinator_id")),
+        ).first()
+        if previous_job and previous_job.status == "completed":
+            request.session.pop(session_key, None)
+            state = {}
+            request.session.modified = True
     # Keep staged workbook data in TiDB, not the Render instance's temporary disk
     # or the browser session. Reload it only while the coordinator is mapping it.
     staged_job = None
