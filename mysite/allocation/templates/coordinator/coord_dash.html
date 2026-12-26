@@ -477,11 +477,7 @@
       <nav class="sidebar-nav">
         <a class="nav-item active" id="overview-btn" onclick="showSection('overview', this)"><i class="fas fa-home"></i> Overview</a>
         <a class="nav-item" id="announce-btn" onclick="showSection('announce', this)"><i class="fas fa-bullhorn"></i> Announcements</a>
-        <a class="nav-item" href="{% url 'coordinator_upload_choice' %}"><i class="fas fa-cloud-upload-alt"></i> Upload Data</a>
-        <a class="nav-item" id="studentCsv-btn" onclick="showSection('studentCsv', this)"><i class="fas fa-file-csv"></i> Student CSV</a>
-        <a class="nav-item" id="mentorCsv-btn" onclick="showSection('mentorCsv', this)"><i class="fas fa-file-csv"></i> Mentor CSV</a>
-        <a class="nav-item" id="hodCsv-btn" onclick="showSection('hodCsv', this)"><i class="fas fa-file-csv"></i> HOD CSV</a>
-<a class="nav-item" href="{% url 'upload_allocations_csv' %}"><i class="fas fa-link"></i> Import Existing Allocations</a>
+        <a class="nav-item" id="importCsv-btn" onclick="showSection('importCsv', this)"><i class="fas fa-file-import"></i> Import CSV</a>
         <a class="nav-item" id="settings-btn" onclick="showSection('settings', this)"><i class="fas fa-cog"></i> Settings</a>
       </nav>
     </div>
@@ -635,6 +631,49 @@
         </div>
         <div class="footer">
           © 2025 Project Portal. All Rights Reserved.
+        </div>
+      </div>
+
+      <!-- ==================== UNIFIED IMPORT CSV ==================== -->
+      <div id="importCsv" class="section">
+        <div class="form-section">
+          <h4 class="mb-2">📤 Import CSV</h4>
+          <p class="text-muted mb-4">Choose what you want to import, then select whether the file contains new records or updates to existing records.</p>
+          <form method="post" action="{% url 'coordinator_import_csv' %}">
+            {% csrf_token %}
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Select data type</label>
+                <select class="form-select" name="import_type" id="coordinatorImportType" required>
+                  <option value="">Choose data type</option>
+                  <option value="student">Student</option>
+                  <option value="mentor">Guide / Mentor</option>
+                  <option value="hod">HOD</option>
+                  <option value="team">Team Roster</option>
+                  <option value="allocation">Mentor Allocation</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Select operation</label>
+                <select class="form-select" name="mode" required>
+                  <option value="">Choose operation</option>
+                  <option value="new">New Data — add records only</option>
+                  <option value="existing">Existing Data — update matching records only</option>
+                </select>
+              </div>
+            </div>
+            <div class="alert alert-info mt-4 mb-3">
+              <strong>How it works:</strong>
+              <ul class="mb-0 mt-2">
+                <li><strong>Student:</strong> registration / roll number identifies the student.</li>
+                <li><strong>Guide / Mentor:</strong> username or staff ID identifies the mentor; mentor name is required.</li>
+                <li><strong>HOD:</strong> username identifies the HOD.</li>
+                <li><strong>Team Roster:</strong> project title identifies the team.</li>
+                <li><strong>Mentor Allocation:</strong> project title and existing mentor identify the allocation.</li>
+              </ul>
+            </div>
+            <button type="submit" class="btn btn-primary">Continue to Upload</button>
+          </form>
         </div>
       </div>
 
