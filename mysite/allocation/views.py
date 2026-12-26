@@ -1562,68 +1562,72 @@ from .models import (
 # =========================
 
 def get_all_data():
-    """Fetch all existing data for display in coordinator dashboard"""
-    
-    # Students
-    students_qs = Student.objects.all()
-    students_data = []
-    for s in students_qs:
-        # Get login info if exists
-        login = Stu_Login.objects.filter(username=s.student_id).first()
-        students_data.append({
-            'student_id': s.student_id,
-            'name': s.name,
-            'cgpa': s.cgpa,
-            'clas': s.clas,
-            'username': login.username if login else s.student_id,
-            'password': login.password if login else '—'
-        })
-    
-    # Mentors
-    mentors_qs = Mentor.objects.all()
-    mentors_data = []
-    for m in mentors_qs:
-        login = Mentor_Login.objects.filter(username=m.username).first()
-        mentors_data.append({
-            'username': m.username,
-            'name': m.name,
-            'primary_domain': m.primary_domain,
-            'experience': m.experience,
-            'alternative_domains': m.alternative_domains or '-',
-            'password': login.password if login else '—'
-        })
-    
-    # Coordinators (separate from HODs)
-    coordinators_qs = Coordinator_Login.objects.all()
-    coordinators_data = []
-    for c in coordinators_qs:
-        coordinators_data.append({
-            'username': c.username,
-            'name': c.name,
-            'password': c.password
-        })
-    
-    # HODs (from new dedicated HOD table)
-    hods_qs = HOD.objects.all()
-    hods_data = []
-    for h in hods_qs:
-        login = HOD_Login.objects.filter(username=h.username).first()
-        hods_data.append({
-            'username': h.username,
-            'name': h.name,
-            'department': h.department,
-            'password': login.password if login else '—'
-        })
-    
+    """Fetch coordinator dashboard data with bulk login lookups (no N+1 queries)."""
+
+    # Load login credentials once per account type. The previous implementation
+    # issued one SQL query per student/mentor/HOD, which caused dashboard
+    # requests to time out on larger TiDB datasets.
+    student_logins = dict(
+        Stu_Login.objects.values_list("username", "password")
+    )
+    students_data = [
+        {
+            "student_id": s.student_id,
+            "name": s.name,
+            "cgpa": s.cgpa,
+            "clas": s.clas,
+            "username": s.student_id if s.student_id not in student_logins else s.student_id,
+            "password": student_logins.get(s.student_id, "—"),
+        }
+        for s in Student.objects.all().iterator(chunk_size=1000)
+    ]
+
+    mentor_logins = dict(
+        Mentor_Login.objects.values_list("username", "password")
+    )
+    mentors_data = [
+        {
+            "username": m.username,
+            "name": m.name,
+            "primary_domain": m.primary_domain,
+            "experience": m.experience,
+            "alternative_domains": m.alternative_domains or "-",
+            "password": mentor_logins.get(m.username, "—"),
+        }
+        for m in Mentor.objects.all().iterator(chunk_size=500)
+    ]
+
+    coordinators_data = [
+        {
+            "username": item.username,
+            "name": item.name,
+            "password": item.password,
+        }
+        for item in Coordinator_Login.objects.all().iterator(chunk_size=500)
+    ]
+
+    hod_logins = dict(
+        HOD_Login.objects.values_list("username", "password")
+    )
+    hods_data = [
+        {
+            "username": h.username,
+            "name": h.name,
+            "department": h.department,
+            "password": hod_logins.get(h.username, "—"),
+        }
+        for h in HOD.objects.all().iterator(chunk_size=500)
+    ]
+
     return {
-        'students_data': students_data,
-        'student_count': len(students_data),
-        'mentors_data': mentors_data,
-        'mentor_count': len(mentors_data),
-        'coordinators_data': coordinators_data,
-        'coordinator_count': len(coordinators_data),
-        'hods_data': hods_data,
-        'hod_count': len(hods_data),
+        "students_data": students_data,
+        "student_count": len(students_data),
+        "mentors_data": mentors_data,
+        "mentor_count": len(mentors_data),
+        "coordinators_data": coordinators_data,
+        "coordinator_count": len(coordinators_data),
+        "hods_data": hods_data,
+        "hod_count": len(hods_data),
     }
 
 
