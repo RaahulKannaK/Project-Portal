@@ -1047,7 +1047,8 @@
         },
         body: JSON.stringify({
           allocations: allocations,
-          deletedTeamNames: Array.from(deletedTeamNames)
+          deletedTeamNames: Array.from(deletedTeamNames),
+          deleteOnly: deletedTeamNames.size > 0
         })
       })
         .then(async response => {
