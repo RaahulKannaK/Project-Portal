@@ -1232,9 +1232,16 @@
 
     function removeRow(btn) {
       const tr = btn.closest('tr');
+      const teamName = tr.querySelector('input')?.value?.trim() || 'this allocation';
+      if (!window.confirm('Are you sure you want to remove "' + teamName + '" from the allocation list? This change will take effect when you click Save Changes.')) {
+        return;
+      }
       tr.style.opacity = '0';
       tr.style.transform = 'translateX(20px)';
-      setTimeout(() => tr.remove(), 200);
+      setTimeout(() => {
+        tr.remove();
+        renumberRows();
+      }, 200);
     }
 
     function renumberRows() {
