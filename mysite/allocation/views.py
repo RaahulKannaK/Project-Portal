@@ -7520,12 +7520,19 @@ def _normalize_registration_id(value):
 
 def _apply_dynamic_import_row(import_type, values):
     """Validate and persist one mapped import row."""
+    mode = ""
+    if import_type.endswith("_new") or import_type.endswith("_existing"):
+        import_type, mode = import_type.rsplit("_", 1)
     if import_type == "student":
         sid = _normalize_registration_id(values.get("student_id", ""))
         student_name = values.get("name", "").strip()
         if not sid and not student_name:
             raise ValueError("Provide a registration / roll number or student name.")
         student = Student.objects.filter(student_id=sid).first() if sid else None
+        if mode == "new" and student:
+            raise ValueError("Student already exists. Choose Existing Data to update this student.")
+        if mode == "existing" and sid and not student:
+            raise ValueError("Student not found. Choose New Data to create this student.")
         if not sid:
             matches = Student.objects.filter(name__iexact=student_name)
             count = matches.count()
@@ -7583,6 +7590,18 @@ def _apply_dynamic_import_row(import_type, values):
         # username / employee-ID column. Existing generated IDs are respected,
         # so later uploads continue from the next available number.
         username = (values.get("username") or "").strip()
+        existing_mentor = Mentor.objects.filter(username=username).first() if username else None
+        if mode == "existing" and not username:
+            matches = list(Mentor.objects.filter(name__iexact=mentor_name)[:2])
+            if len(matches) == 1:
+                existing_mentor = matches[0]
+                username = existing_mentor.username
+            elif len(matches) > 1:
+                raise ValueError("More than one mentor has this name. Map the staff ID / username to identify the correct account.")
+        if mode == "new" and existing_mentor:
+            raise ValueError("Mentor already exists. Choose Existing Data to update this mentor.")
+        if mode == "existing" and not existing_mentor:
+            raise ValueError("Mentor not found. Map the existing username / staff ID, or use a unique mentor name.")
         if not username:
             used_numbers = []
             for existing_username in list(Mentor.objects.values_list("username", flat=True)) + list(Mentor_Login.objects.values_list("username", flat=True)):
@@ -7615,19 +7634,25 @@ def _apply_dynamic_import_row(import_type, values):
             defaults={"name": mentor_name, "password": values.get("password") or username},
         )
     elif import_type == "hod":
-        username = values["username"]
-        if not username or not values["name"]:
+        username = (values.get("username") or "").strip()
+        hod_name = (values.get("name") or "").strip()
+        if not username or not hod_name:
             raise ValueError("Username and name are required.")
+        existing_hod = HOD.objects.filter(username=username).first()
+        if mode == "new" and existing_hod:
+            raise ValueError("HOD already exists. Choose Existing Data to update this HOD.")
+        if mode == "existing" and not existing_hod:
+            raise ValueError("HOD not found. Choose New Data to create this HOD.")
         HOD.objects.update_or_create(
             username=username,
             defaults={
-                "name": values["name"], "department": values.get("department") or "CSE",
+                "name": hod_name, "department": values.get("department") or "CSE",
                 "email": values.get("email") or None, "phone": values.get("phone") or None,
             },
         )
         HOD_Login.objects.update_or_create(
             username=username,
-            defaults={"name": values["name"], "password": values.get("password") or username},
+            defaults={"name": hod_name, "password": values.get("password") or username},
         )
     elif import_type in ("team_new", "team_existing"):
         title = (values.get("project_title") or "").strip()
@@ -7805,9 +7830,9 @@ def dynamic_csv_import(request, import_type):
         return redirect("login")
 
     config = configs[import_type]
-    team_mode = request.GET.get("mode", "new") if import_type in ("team", "allocation") else ""
+    team_mode = request.GET.get("mode", "new") if import_type in ("student", "mentor", "hod", "team", "allocation") else ""
     if team_mode not in ("new", "existing"):
-        team_mode = "new" if import_type in ("team", "allocation") else ""
+        team_mode = "new" if import_type in ("student", "mentor", "hod", "team", "allocation") else ""
     session_key = "dynamic_csv_" + import_type + ("_" + team_mode if team_mode else "")
     state = request.session.get(session_key, {})
     # Keep staged workbook data in TiDB, not the Render instance's temporary disk
@@ -7952,7 +7977,7 @@ def dynamic_csv_import(request, import_type):
                             status="draft",
                         ).delete()
                     staged_job = ImportJob.objects.create(
-                        import_type=(import_type + "_" + team_mode if import_type in ("team", "allocation") else import_type),
+                        import_type=(import_type + "_" + team_mode if team_mode else import_type),
                         created_by=str(request.session.get("coordinator_id")),
                         payload=json.dumps(rows, ensure_ascii=False),
                         mapping=json.dumps(suggestions, ensure_ascii=False),
