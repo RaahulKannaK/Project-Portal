@@ -336,6 +336,24 @@ def mentor_dashboard(request):
         "password_error": password_error,
     })
 
+def mentor_announcements(request):
+    mentor_name = request.session.get("mentor_name")
+    username = request.session.get("username")
+    if not mentor_name or not username:
+        return redirect("mentor_login")
+
+    announcements = AnnouncementStatus.objects.filter(
+        receiver_role="mentor",
+        receiver_id=username
+    ).select_related("announcement").order_by("-announcement__created_at")
+    announcements.filter(seen_at__isnull=True).update(seen_at=timezone.now())
+
+    return render(request, "mentor/announcements.html", {
+        "mentor_name": mentor_name,
+        "announcements": announcements,
+    })
+
+
 def hod_dashboard(request):
     """Complete HOD Dashboard with full system overview"""
     hod_info = get_hod_session(request)
