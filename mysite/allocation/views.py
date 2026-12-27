@@ -315,12 +315,23 @@ def mentor_dashboard(request):
         })
 
     # ===============================
+    # ANNOUNCEMENTS & CIRCULARS FOR THIS MENTOR
+    # ===============================
+    announcements = AnnouncementStatus.objects.filter(
+        receiver_role="mentor",
+        receiver_id=username
+    ).select_related("announcement").order_by("-announcement__created_at")
+    announcements.filter(seen_at__isnull=True).update(seen_at=timezone.now())
+
+    # ===============================
     # RENDER DASHBOARD
     # ===============================
     return render(request, "mentor/men_dash.html", {
         "mentor_name": mentor_name,
         "username": username,
         "team_details": team_details,
+        "announcements": announcements,
+        "announcement_count": announcements.count(),
         "password_updated": password_updated,
         "password_error": password_error,
     })
@@ -7223,16 +7234,22 @@ def api_reviews(request):
 
 @hod_required
 def api_announcements(request):
-    announcements = Announcement.objects.all().order_by('-created_at')
+    hod_info = get_hod_session(request)
+    visible_statuses = AnnouncementStatus.objects.filter(
+        receiver_role="hod",
+        receiver_id=hod_info["username"],
+    ).select_related("announcement").order_by("-announcement__created_at")
+    visible_statuses.filter(seen_at__isnull=True).update(seen_at=timezone.now())
     data = [{
-        'id': a.id,
-        'title': a.title,
-        'ann_type': a.ann_type,
-        'target_role': a.target_role,
-        'message': a.message,
-        'created_by_name': a.created_by_name,
-        'created_at': a.created_at.isoformat() if a.created_at else None
-    } for a in announcements]
+        'id': status.announcement_id,
+        'title': status.announcement.title,
+        'ann_type': status.announcement.ann_type,
+        'target_role': status.announcement.target_role,
+        'message': status.announcement.message,
+        'created_by_name': status.announcement.created_by_name,
+        'created_at': status.announcement.created_at.isoformat() if status.announcement.created_at else None,
+        'circular_pdf_url': status.announcement.circular_pdf.url if status.announcement.circular_pdf else None,
+    } for status in visible_statuses]
     return JsonResponse({'announcements': data})
 
 
@@ -7475,21 +7492,11 @@ def hod_create_announcement(request):
             title=title, ann_type=ann_type, target_role=target, message=message,
             created_by_username=hod_info['username'], created_by_name=hod_info['name']
         )
-        status_objects = []
-        if target in ['student', 'both']:
-            for s in Student.objects.all():
-                status_objects.append(AnnouncementStatus(
-                    announcement=announcement, receiver_role='student',
-                    receiver_id=s.student_id, receiver_name=s.name
-                ))
-        if target in ['mentor', 'both']:
-            for m in Mentor_Login.objects.all():
-                status_objects.append(AnnouncementStatus(
-                    announcement=announcement, receiver_role='mentor',
-                    receiver_id=m.username, receiver_name=m.name
-                ))
-        AnnouncementStatus.objects.bulk_create(status_objects)
-        return JsonResponse({"status": "success", "message": "Announcement sent"})
+        recipient_count = build_announcement_statuses(announcement, target)
+        return JsonResponse({
+            "status": "success",
+            "message": f"Announcement successfully created and sent to {recipient_count} recipients."
+        })
     except Exception as e:
         return JsonResponse({"status": "error", "message": str(e)})
 
