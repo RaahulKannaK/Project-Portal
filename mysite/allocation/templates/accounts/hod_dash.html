@@ -1290,15 +1290,22 @@
               <div class="col-md-6 mb-3">
                 <label class="form-label fw-semibold">Target</label>
                 <select class="form-select" name="target" required>
-                  <option value="both">Everyone</option>
+                  <option value="all">Everyone (Students, Mentors & HODs)</option>
                   <option value="student">Students Only</option>
-                  <option value="mentor">Mentors Only</option>
+                  <option value="mentor">Mentors / Guides Only</option>
+                  <option value="hod">HODs Only</option>
+                  <option value="both">Students & Mentors</option>
                 </select>
               </div>
             </div>
             <div class="mb-3">
               <label class="form-label fw-semibold">Message</label>
               <textarea class="form-control" name="message" rows="4" placeholder="Enter announcement message..." required></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Attach Circular PDF <span class="text-muted fw-normal">(Optional)</span></label>
+              <input class="form-control" type="file" name="circular_pdf" accept="application/pdf,.pdf">
+              <small class="text-muted">PDF only. Recipients can preview it here and download it.</small>
             </div>
             <button type="submit" class="btn btn-info text-white w-100 fw-bold">
               <i class="fas fa-paper-plane me-2"></i>Send Announcement
@@ -2114,6 +2121,7 @@
                 <span class="badge bg-${a.ann_type === 'deadline' ? 'danger' : a.ann_type === 'schedule' ? 'info' : 'primary'} me-2">${a.ann_type}</span>
                 <span class="badge bg-secondary">${a.target_role}</span>
                 <p class="mt-2 mb-1 text-muted">${a.message || 'No message'}</p>
+                ${a.circular_pdf_url ? `<div class="mt-3 p-3 bg-light rounded-3"><div class="d-flex justify-content-between align-items-center mb-2"><strong><i class="fas fa-file-pdf text-danger me-2"></i>Attached Circular</strong><a class="btn btn-sm btn-outline-primary" href="${a.circular_pdf_url}" download><i class="fas fa-download me-1"></i>Download PDF</a></div><iframe src="${a.circular_pdf_url}" title="Circular PDF preview" loading="lazy" style="width:100%;height:280px;border:1px solid #ddd;border-radius:8px;background:#fff"></iframe></div>` : ''}
                 <small class="text-muted">By ${a.created_by_name} on ${new Date(a.created_at).toLocaleDateString()}</small>
               </div>
               <button class="action-btn btn-delete" onclick="deleteAnnouncement(${a.id})">
