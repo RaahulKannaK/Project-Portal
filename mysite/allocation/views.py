@@ -2020,6 +2020,55 @@ def upload_hod_csv(request):
     return render(request, 'coordinator/coord_dash.html', context)
 
 # =========================
+# SHARED ANNOUNCEMENT DELIVERY
+# =========================
+
+def build_announcement_statuses(announcement, target):
+    """Create per-recipient inbox rows for the selected audience."""
+    statuses = []
+    include_students = target in ("student", "both", "all")
+    include_mentors = target in ("mentor", "both", "all")
+    include_hods = target in ("hod", "all")
+
+    if include_students:
+        statuses.extend(
+            AnnouncementStatus(
+                announcement=announcement,
+                receiver_role="student",
+                receiver_id=student.student_id,
+                receiver_name=student.name,
+            )
+            for student in Student.objects.only("student_id", "name").iterator()
+        )
+
+    if include_mentors:
+        statuses.extend(
+            AnnouncementStatus(
+                announcement=announcement,
+                receiver_role="mentor",
+                receiver_id=mentor.username,
+                receiver_name=mentor.name,
+            )
+            for mentor in Mentor_Login.objects.only("username", "name").iterator()
+        )
+
+    if include_hods:
+        statuses.extend(
+            AnnouncementStatus(
+                announcement=announcement,
+                receiver_role="hod",
+                receiver_id=hod.username,
+                receiver_name=hod.name,
+            )
+            for hod in HOD_Login.objects.only("username", "name").iterator()
+        )
+
+    if statuses:
+        AnnouncementStatus.objects.bulk_create(statuses, batch_size=500)
+    return len(statuses)
+
+
+# =========================
 # COORDINATOR DASHBOARD
 # =========================
 
@@ -2065,6 +2114,7 @@ def coordinator_dashboard(request):
         venue = request.POST.get("venue")
 
         message = request.POST.get("message")
+        circular_pdf = request.FILES.get("circular_pdf")
 
         if not title or not ann_type or not target:
             messages.error(request, "Please fill all required fields")
@@ -2083,6 +2133,7 @@ def coordinator_dashboard(request):
                 target_role=target,
                 deadline_date=deadline_date,
                 deadline_time=deadline_time,
+                circular_pdf=circular_pdf,
                 created_by_username=coordinator.username,
                 created_by_name=coordinator.name
             )
@@ -2099,6 +2150,7 @@ def coordinator_dashboard(request):
                 schedule_date=schedule_date,
                 schedule_time=schedule_time,
                 venue=venue,
+                circular_pdf=circular_pdf,
                 created_by_username=coordinator.username,
                 created_by_name=coordinator.name
             )
@@ -2113,6 +2165,7 @@ def coordinator_dashboard(request):
                 ann_type=ann_type,
                 target_role=target,
                 message=message,
+                circular_pdf=circular_pdf,
                 created_by_username=coordinator.username,
                 created_by_name=coordinator.name
             )
@@ -2121,59 +2174,9 @@ def coordinator_dashboard(request):
             messages.error(request, "Invalid announcement type")
             return redirect("coordinator_dashboard")
 
-        status_objects = []
+        recipient_count = build_announcement_statuses(announcement, target)
 
-        if target == "student":
-            students = Student.objects.all()
-            for s in students:
-                status_objects.append(
-                    AnnouncementStatus(
-                        announcement=announcement,
-                        receiver_role="student",
-                        receiver_id=s.student_id,
-                        receiver_name=s.name
-                    )
-                )
-
-        elif target == "mentor":
-            mentors = Mentor_Login.objects.all()
-            for m in mentors:
-                status_objects.append(
-                    AnnouncementStatus(
-                        announcement=announcement,
-                        receiver_role="mentor",
-                        receiver_id=m.username,
-                        receiver_name=m.name
-                    )
-                )
-
-        else:
-            students = Student.objects.all()
-            mentors = Mentor_Login.objects.all()
-
-            for s in students:
-                status_objects.append(
-                    AnnouncementStatus(
-                        announcement=announcement,
-                        receiver_role="student",
-                        receiver_id=s.student_id,
-                        receiver_name=s.name
-                    )
-                )
-
-            for m in mentors:
-                status_objects.append(
-                    AnnouncementStatus(
-                        announcement=announcement,
-                        receiver_role="mentor",
-                        receiver_id=m.username,
-                        receiver_name=m.name
-                    )
-                )
-
-        AnnouncementStatus.objects.bulk_create(status_objects)
-
-        messages.success(request, "Announcement circulated successfully!")
+        messages.success(request, f"Announcement successfully created and sent to {recipient_count} recipients.")
         return redirect("coordinator_dashboard")
 
     # Load dashboard data - ALL DATA including lists
