@@ -350,10 +350,10 @@
         </div>
 
         <div class="main-card gradient-pink">
-          <i class="fas fa-globe"></i>
-          <h6>Circular Center</h6>
-          <p>View all circulars shared for your projects.</p>
-          <a href="{% url 'login' %}" class="glass-button">View Circulars</a>
+          <i class="fas fa-bullhorn"></i>
+          <h6>Announcements & Circulars</h6>
+          <p>Read official updates and preview or download shared PDF circulars.</p>
+          <a href="{% url 'mentor_announcements' %}" class="glass-button">View Announcements <span class="badge bg-light text-dark ms-1">{{ announcement_count|default:"0" }}</span></a>
         </div>
 
         <div class="main-card gradient-mixed">
