@@ -562,8 +562,16 @@
       <!-- Announcements -->
       <div id="announce" class="section">
         <div class="form-section">
-          <h4 class="mb-4">📢 Create Announcement</h4>
-          <form method="post">
+          <h4 class="mb-3">📢 Announcements & Circulars</h4>
+          <p class="text-muted mb-3">Publish updates, attach official circular PDFs and manage previously sent announcements.</p>
+          <div class="d-flex flex-wrap gap-2 mb-4">
+            <button type="button" class="btn btn-primary" onclick="showAnnouncementTab('create')"><i class="fas fa-plus me-2"></i>Create Announcement</button>
+            <button type="button" class="btn btn-outline-primary" onclick="showAnnouncementTab('manage')"><i class="fas fa-edit me-2"></i>Manage / Update</button>
+            <button type="button" class="btn btn-outline-primary" onclick="showAnnouncementTab('circulars')"><i class="fas fa-file-pdf me-2"></i>Circular Archive</button>
+          </div>
+          <div id="announcementCreateTab">
+          <h5 class="mb-3">Create Announcement</h5>
+          <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
             <div class="mb-3">
               <label class="form-label">Announcement Title</label>
@@ -582,10 +590,12 @@
 
             <div class="mb-3">
               <label class="form-label">Target Audience</label>
-              <select class="form-select" name="target">
+              <select class="form-select" name="target" required>
                 <option value="student">Students</option>
-                <option value="mentor">Mentors</option>
+                <option value="mentor">Mentors / Guides</option>
+                <option value="hod">HODs</option>
                 <option value="both">Students & Mentors</option>
+                <option value="all">Everyone (Students, Mentors & HODs)</option>
               </select>
             </div>
 
@@ -626,8 +636,59 @@
               </div>
             </div>
 
-            <button class="btn btn-primary w-100 mt-2">Send Announcement</button>
+            <div class="mb-3 mt-3">
+              <label class="form-label">Attach Circular PDF <span class="text-muted">(Optional)</span></label>
+              <input class="form-control" type="file" name="circular_pdf" accept="application/pdf,.pdf">
+              <small class="text-muted">PDF only. The selected audience can preview it inside the portal or download it.</small>
+            </div>
+            <button class="btn btn-primary w-100 mt-2"><i class="fas fa-paper-plane me-2"></i>Publish Announcement</button>
           </form>
+          </div>
+
+          <div id="announcementManageTab" style="display:none">
+            <h5 class="mb-3">Manage / Update Announcements</h5>
+            {% for item in announcements %}
+              <div class="border rounded-3 p-3 mb-3 bg-white">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                  <div><strong>{{ item.title }}</strong><div class="small text-muted mt-1">{{ item.get_ann_type_display }} · {{ item.get_target_role_display }} · {{ item.created_at|date:"d M Y, h:i A" }}</div></div>
+                  {% if item.circular_pdf %}<a class="btn btn-sm btn-outline-danger" href="{{ item.circular_pdf.url }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>View PDF</a>{% endif %}
+                </div>
+                <details class="mt-3">
+                  <summary class="text-primary fw-semibold" style="cursor:pointer">Edit this announcement</summary>
+                  <form method="post" enctype="multipart/form-data" action="{% url 'coordinator_update_announcement' item.id %}" class="mt-3">
+                    {% csrf_token %}
+                    <div class="mb-2"><label class="form-label">Title</label><input class="form-control" name="title" value="{{ item.title }}" required></div>
+                    <div class="mb-2"><label class="form-label">Message</label><textarea class="form-control" name="message" rows="3">{{ item.message }}</textarea></div>
+                    <div class="mb-2"><label class="form-label">Target Audience</label><select class="form-select" name="target">
+                      <option value="student" {% if item.target_role == "student" %}selected{% endif %}>Students</option>
+                      <option value="mentor" {% if item.target_role == "mentor" %}selected{% endif %}>Mentors / Guides</option>
+                      <option value="hod" {% if item.target_role == "hod" %}selected{% endif %}>HODs</option>
+                      <option value="both" {% if item.target_role == "both" %}selected{% endif %}>Students & Mentors</option>
+                      <option value="all" {% if item.target_role == "all" %}selected{% endif %}>Everyone</option>
+                    </select></div>
+                    <div class="mb-3"><label class="form-label">Replace / Attach Circular PDF (Optional)</label><input class="form-control" type="file" name="circular_pdf" accept="application/pdf,.pdf"></div>
+                    <button class="btn btn-primary btn-sm"><i class="fas fa-save me-1"></i>Save Updates</button>
+                  </form>
+                </details>
+              </div>
+            {% empty %}
+              <p class="text-muted">No announcements created yet.</p>
+            {% endfor %}
+          </div>
+
+          <div id="announcementCircularsTab" style="display:none">
+            <h5 class="mb-3">Circular Archive</h5>
+            {% for item in announcements %}
+              {% if item.circular_pdf %}
+                <div class="border rounded-3 p-3 mb-3 bg-white">
+                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><div><strong>{{ item.title }}</strong><div class="small text-muted">{{ item.get_target_role_display }} · {{ item.created_at|date:"d M Y" }}</div></div><a class="btn btn-sm btn-outline-primary" href="{{ item.circular_pdf.url }}" download><i class="fas fa-download me-1"></i>Download</a></div>
+                  <iframe src="{{ item.circular_pdf.url }}" title="Circular preview" loading="lazy" style="width:100%;height:300px;border:1px solid #ddd;border-radius:8px;background:#fff"></iframe>
+                </div>
+              {% endif %}
+            {% empty %}
+              <p class="text-muted">No circulars uploaded yet.</p>
+            {% endfor %}
+          </div>
         </div>
         <div class="footer">
           © 2025 Project Portal. All Rights Reserved.
@@ -1321,6 +1382,17 @@
       setInterval(() => { clock.innerText = new Date().toLocaleTimeString(); }, 1000);
     }
 
+    function showAnnouncementTab(tab) {
+      const panels = {
+        create: document.getElementById('announcementCreateTab'),
+        manage: document.getElementById('announcementManageTab'),
+        circulars: document.getElementById('announcementCircularsTab')
+      };
+      Object.entries(panels).forEach(([key, panel]) => {
+        if (panel) panel.style.display = key === tab ? 'block' : 'none';
+      });
+    }
+
     function toggleFields() {
       const annType = document.getElementById("annType");
       const deadlineFields = document.getElementById("deadlineFields");
@@ -1413,6 +1485,15 @@
         showSection(hash);
       }
     });
+  {% if messages %}
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        {% for message in messages %}
+          showToast('{{ message|escapejs }}', '{% if message.tags == "success" %}success{% else %}error{% endif %}');
+        {% endfor %}
+      });
+    </script>
+  {% endif %}
   </script>
 </body>
 </html>
