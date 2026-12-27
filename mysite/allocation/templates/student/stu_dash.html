@@ -651,7 +651,10 @@ body{
               <h6 class="announcement-title">{{ status.announcement.title }}</h6>
               <span class="announcement-type">{{ status.announcement.ann_type|title }}</span>
             </div>
-            <p class="announcement-preview">{{ status.announcement.description|truncatewords:8 }}</p>
+            <p class="announcement-preview">{{ status.announcement.message|truncatewords:8 }}</p>
+            {% if status.announcement.circular_pdf %}
+              <div class="mt-2"><span class="badge bg-danger"><i class="fas fa-file-pdf me-1"></i>Circular attached</span></div>
+            {% endif %}
             <div class="announcement-meta">
               {% if status.announcement.deadline_date %}
                 <div class="deadline-badge">
