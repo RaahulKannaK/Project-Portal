@@ -1,0 +1,46 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Announcements & Circulars</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body{background:#f3f6fb;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#18352f}
+    .page{max-width:1000px;margin:36px auto;padding:0 16px}
+    .hero{background:linear-gradient(120deg,#183b58,#8d477b);color:white;border-radius:18px;padding:24px 28px;margin-bottom:22px}
+    .item{background:white;border:1px solid #e4eaf0;border-radius:15px;padding:20px;margin-bottom:16px;box-shadow:0 6px 20px rgba(25,50,70,.05)}
+    .muted{color:#718096}.pdf-frame{width:100%;height:320px;border:1px solid #e5e7eb;border-radius:10px;background:#f8fafc}
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="hero d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div><div class="small text-uppercase opacity-75 mb-1">Mentor workspace</div><h2 class="fw-bold mb-1"><i class="fas fa-bullhorn me-2"></i>Announcements & Circulars</h2><p class="mb-0 opacity-75">Official updates and downloadable circulars shared with you.</p></div>
+    <a href="{% url 'mentor_dashboard' %}" class="btn btn-light"><i class="fas fa-arrow-left me-2"></i>Back to Dashboard</a>
+  </div>
+  {% for status in announcements %}
+    <article class="item">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div><span class="badge text-bg-primary mb-2">{{ status.announcement.get_ann_type_display }}</span><h5 class="fw-bold mb-1">{{ status.announcement.title }}</h5></div>
+        <small class="muted">{{ status.announcement.created_at|date:"d M Y, h:i A" }}</small>
+      </div>
+      {% if status.announcement.message %}<p class="mt-3 mb-2">{{ status.announcement.message|linebreaksbr }}</p>{% endif %}
+      {% if status.announcement.deadline_date %}<p class="small mb-2"><i class="far fa-clock me-2"></i>Deadline: {{ status.announcement.deadline_date }} {% if status.announcement.deadline_time %}{{ status.announcement.deadline_time }}{% endif %}</p>{% endif %}
+      {% if status.announcement.schedule_date %}<p class="small mb-2"><i class="far fa-calendar me-2"></i>{{ status.announcement.schedule_date }} · {{ status.announcement.schedule_time }} · {{ status.announcement.venue }}</p>{% endif %}
+      {% if status.announcement.circular_pdf %}
+        <div class="mt-3 p-3 rounded-3 bg-light">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><strong><i class="fas fa-file-pdf text-danger me-2"></i>Attached Circular</strong><a class="btn btn-sm btn-outline-primary" href="{{ status.announcement.circular_pdf.url }}" download><i class="fas fa-download me-1"></i>Download PDF</a></div>
+          <iframe class="pdf-frame" src="{{ status.announcement.circular_pdf.url }}" title="Circular PDF preview" loading="lazy"></iframe>
+        </div>
+      {% endif %}
+      <div class="small muted mt-3">Shared by {{ status.announcement.created_by_name }}</div>
+    </article>
+  {% empty %}
+    <div class="item text-center py-5"><i class="fas fa-inbox fa-2x text-secondary mb-3"></i><h5>No announcements yet</h5><p class="muted mb-0">New announcements and circulars will appear here.</p></div>
+  {% endfor %}
+</div>
+</body>
+</html>
