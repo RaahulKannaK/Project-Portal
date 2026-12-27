@@ -1,5 +1,6 @@
 # allocation/models.py
 from django.db import models
+from cloudinary_storage.storage import MediaCloudinaryStorage
 from django.contrib.auth.models import User
 
 # =========================
@@ -287,9 +288,11 @@ class Announcement(models.Model):
     ]
 
     TARGET_CHOICES = [
-        ("student", "Student"),
-        ("mentor", "Mentor"),
-        ("both", "Both"),
+        ("student", "Students"),
+        ("mentor", "Mentors / Guides"),
+        ("hod", "HODs"),
+        ("both", "Students & Mentors"),
+        ("all", "Everyone"),
     ]
 
     title = models.CharField(max_length=200)
@@ -302,6 +305,12 @@ class Announcement(models.Model):
     schedule_date = models.DateField(null=True, blank=True)
     schedule_time = models.TimeField(null=True, blank=True)
     venue = models.CharField(max_length=200, null=True, blank=True)
+    circular_pdf = models.FileField(
+        upload_to="announcements/circulars/",
+        storage=MediaCloudinaryStorage(),
+        null=True,
+        blank=True,
+    )
 
     created_by_username = models.CharField(max_length=80)
     created_by_name = models.CharField(max_length=80)
