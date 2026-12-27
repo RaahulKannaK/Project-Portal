@@ -10,7 +10,7 @@ from django.urls import path, include
 from django.views.generic import TemplateView
 from allocation.views import (
     # ---------------- Auth & Dashboards ----------------
-    login_view, student_dashboard, mentor_dashboard, mentor_announcements, coordinator_dashboard, logout_view, coordinator_upload_choice, coordinator_allocation_upload_choice, coordinator_master_upload_choice, coordinator_import_csv,
+    login_view, student_dashboard, mentor_dashboard, mentor_announcements, coordinator_dashboard, coordinator_update_announcement, logout_view, coordinator_upload_choice, coordinator_allocation_upload_choice, coordinator_master_upload_choice, coordinator_import_csv,
     
     # ---------------- HOD Dashboard ----------------
     hod_dashboard,    # HOD ML Allocation
@@ -96,6 +96,7 @@ urlpatterns = [
     path('mentor/dashboard/', mentor_dashboard, name="mentor_dashboard"),
     path('mentor/announcements/', mentor_announcements, name="mentor_announcements"),
     path('coordinator/dashboard/', coordinator_dashboard, name="coordinator_dashboard"),
+    path('coordinator/announcements/<int:ann_id>/update/', coordinator_update_announcement, name="coordinator_update_announcement"),
     path('hod/dashboard/', hod_dashboard, name="hod_dashboard"),
 
     # ==================== HOD API ENDPOINTS (AJAX) ====================
