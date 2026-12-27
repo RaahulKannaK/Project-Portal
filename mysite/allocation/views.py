@@ -2203,6 +2203,42 @@ def coordinator_dashboard(request):
 
     return render(request, "coordinator/coord_dash.html", context)
 
+@require_POST
+def coordinator_update_announcement(request, ann_id):
+    coordinator_id = request.session.get("coordinator_id")
+    if not coordinator_id:
+        return JsonResponse({"status": "error", "message": "Please sign in again."}, status=403)
+
+    coordinator = get_object_or_404(Coordinator_Login, id=coordinator_id)
+    announcement = get_object_or_404(
+        Announcement,
+        id=ann_id,
+        created_by_username=coordinator.username,
+    )
+
+    old_target = announcement.target_role
+    announcement.title = request.POST.get("title", "").strip()
+    announcement.message = request.POST.get("message", "").strip()
+    new_target = request.POST.get("target", old_target)
+
+    if not announcement.title or new_target not in ("student", "mentor", "hod", "both", "all"):
+        return JsonResponse({"status": "error", "message": "Enter a title and choose a valid audience."}, status=400)
+
+    announcement.target_role = new_target
+    if request.FILES.get("circular_pdf"):
+        announcement.circular_pdf = request.FILES["circular_pdf"]
+    announcement.save()
+
+    if new_target != old_target:
+        announcement.announcementstatus_set.all().delete()
+        recipient_count = build_announcement_statuses(announcement, new_target)
+    else:
+        recipient_count = announcement.announcementstatus_set.count()
+
+    messages.success(request, f"Announcement updated successfully for {recipient_count} recipients.")
+    return redirect("/coordinator/dashboard/#announce")
+
+
 def logout_view(request):
     logout(request)
     return redirect("login")
