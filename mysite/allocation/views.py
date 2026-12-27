@@ -2144,6 +2144,9 @@ def coordinator_dashboard(request):
 
         message = request.POST.get("message")
         circular_pdf = request.FILES.get("circular_pdf")
+        if circular_pdf and not circular_pdf.name.lower().endswith(".pdf"):
+            messages.error(request, "Circular attachment must be a PDF file.")
+            return redirect("coordinator_dashboard")
 
         if not title or not ann_type or not target:
             messages.error(request, "Please fill all required fields")
@@ -2244,7 +2247,10 @@ def coordinator_update_announcement(request, ann_id):
 
     announcement.target_role = new_target
     if request.FILES.get("circular_pdf"):
-        announcement.circular_pdf = request.FILES["circular_pdf"]
+        uploaded_pdf = request.FILES["circular_pdf"]
+        if not uploaded_pdf.name.lower().endswith(".pdf"):
+            return JsonResponse({"status": "error", "message": "Circular attachment must be a PDF file."}, status=400)
+        announcement.circular_pdf = uploaded_pdf
     announcement.save()
 
     if new_target != old_target:
@@ -7541,6 +7547,8 @@ def hod_create_announcement(request):
         target = request.POST.get('target')
         message = request.POST.get('message', '')
         circular_pdf = request.FILES.get('circular_pdf')
+        if circular_pdf and not circular_pdf.name.lower().endswith(".pdf"):
+            return JsonResponse({"status": "error", "message": "Circular attachment must be a PDF file."}, status=400)
         if not title or not ann_type or not target:
             return JsonResponse({"status": "error", "message": "Required fields missing"})
         announcement = Announcement.objects.create(
