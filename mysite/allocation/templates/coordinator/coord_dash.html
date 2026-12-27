@@ -1486,13 +1486,11 @@
       }
     });
   {% if messages %}
-    <script>
-      document.addEventListener('DOMContentLoaded', function () {
-        {% for message in messages %}
-          showToast('{{ message|escapejs }}', '{% if message.tags == "success" %}success{% else %}error{% endif %}');
-        {% endfor %}
-      });
-    </script>
+    document.addEventListener('DOMContentLoaded', function () {
+      {% for message in messages %}
+        showToast('{{ message|escapejs }}', '{% if message.tags == "success" %}success{% else %}error{% endif %}');
+      {% endfor %}
+    });
   {% endif %}
   </script>
 </body>
