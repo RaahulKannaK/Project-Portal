@@ -7486,10 +7486,12 @@ def hod_create_announcement(request):
         ann_type = request.POST.get('ann_type')
         target = request.POST.get('target')
         message = request.POST.get('message', '')
+        circular_pdf = request.FILES.get('circular_pdf')
         if not title or not ann_type or not target:
             return JsonResponse({"status": "error", "message": "Required fields missing"})
         announcement = Announcement.objects.create(
             title=title, ann_type=ann_type, target_role=target, message=message,
+            circular_pdf=circular_pdf,
             created_by_username=hod_info['username'], created_by_name=hod_info['name']
         )
         recipient_count = build_announcement_statuses(announcement, target)
