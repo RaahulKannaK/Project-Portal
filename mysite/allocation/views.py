@@ -2630,39 +2630,45 @@ def allocate_view(request):
                 "alt_domains": json.dumps(alt_list),
             })
 
-        # AllocationResult has no unique constraint on team_name, so older
-        # imports/manual saves may leave duplicate rows for the same project.
-        # Display one row per normalized project title, keeping the newest row.
+        # Build the manual editor from Team records, not AllocationResult rows.
+        # Team is the source of truth for project titles and member rosters;
+        # allocation rows only provide the optional mentor assignment.
         import re
         import unicodedata
 
         def _allocation_title_key(value):
             value = unicodedata.normalize("NFKC", str(value or "")).casefold()
-            return " ".join(re.sub(r"[^\\w]+", " ", value, flags=re.UNICODE).split())
+            return " ".join(re.sub(r"[^\w]+", " ", value, flags=re.UNICODE).split())
 
-        saved_rows = list(AllocationResult.objects.all().order_by("-id"))
-        unique_saved_rows = []
-        seen_allocation_titles = set()
-        for row in saved_rows:
-            title_key = _allocation_title_key(row.team_name)
-            if not title_key or title_key in seen_allocation_titles:
+        saved_by_title = {}
+        for saved in AllocationResult.objects.all().order_by("-id"):
+            key = _allocation_title_key(saved.team_name)
+            if key and key not in saved_by_title:
+                saved_by_title[key] = saved
+
+        allocations = []
+        seen_team_titles = set()
+        for team in sorted(teams_qs, key=lambda item: (item.project_title or "").casefold()):
+            title = (team.project_title or "").strip()
+            key = _allocation_title_key(title)
+            if not title or not key or key in seen_team_titles:
                 continue
-            seen_allocation_titles.add(title_key)
-            unique_saved_rows.append(row)
+            seen_team_titles.add(key)
+            saved = saved_by_title.get(key)
+            allocations.append({
+                "team_name": title,
+                "team_domain": (saved.team_domain if saved and saved.team_domain else team.domain or ""),
+                "mentor_name": saved.mentor_name if saved else "",
+                "mentor_domain": saved.mentor_domain if saved else "",
+                "similarity_score": saved.similarity_score if saved else 0,
+                "experience": saved.experience if saved else "",
+                "reason": saved.reason if saved else "",
+            })
 
-        unique_saved_rows.sort(key=lambda row: _allocation_title_key(row.team_name))
-        allocations = [{
-            "team_name": row.team_name,
-            "team_domain": row.team_domain,
-            "mentor_name": row.mentor_name,
-            "mentor_domain": row.mentor_domain,
-            "similarity_score": row.similarity_score,
-            "experience": row.experience,
-            "reason": row.reason,
-        } for row in unique_saved_rows]
+        assigned_rows = [row for row in allocations if row["mentor_name"]]
         avg_similarity = round(
-            sum(float(row.similarity_score or 0) for row in unique_saved_rows) / len(unique_saved_rows), 1
-        ) if unique_saved_rows else 0
+            sum(float(row["similarity_score"] or 0) for row in assigned_rows) / len(assigned_rows), 1
+        ) if assigned_rows else 0
 
         return render(request, "coordinator/men_team_result.html", {
             "allocations": allocations,
