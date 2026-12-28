@@ -1458,8 +1458,12 @@
     }
 
     document.addEventListener("DOMContentLoaded", function () {
+      const params = new URLSearchParams(window.location.search);
+      const section = params.get('section');
       const hash = window.location.hash.replace('#', '');
-      if (hash && document.getElementById(hash)) {
+      if (section && document.getElementById(section)) {
+        showSection(section);
+      } else if (hash && document.getElementById(hash)) {
         showSection(hash);
       }
     });
