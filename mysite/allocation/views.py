@@ -2890,6 +2890,23 @@ def save_allocations(request):
                 )
                 continue
 
+            # Confirm that every roster member exists before a mentor can be assigned.
+            if team_record:
+                member_ids = list(dict.fromkeys(
+                    _normalize_registration_id(item)
+                    for item in (team_record.members or "").split(",") if item.strip()
+                ))
+                saved_student_ids = set(
+                    Student.objects.filter(student_id__in=member_ids).values_list("student_id", flat=True)
+                )
+                missing_student_ids = [student_id for student_id in member_ids if student_id not in saved_student_ids]
+                if missing_student_ids:
+                    errors.append(
+                        f"Row {index}: student records missing for {', '.join(missing_student_ids[:8])}. "
+                        "Import students and complete the team roster before allocation."
+                    )
+                    continue
+
             # Manual mentor assignment only needs a mentor; domain fields are optional.
             normalized_mentor = " ".join(mentor_value.split()).casefold()
             mentor_matches = [
@@ -8028,6 +8045,21 @@ def _apply_dynamic_import_row(import_type, values):
             raise ValueError("Project title, team leader, member IDs and member names are required.")
         if len(title) > 255:
             raise ValueError("Project title exceeds the 255-character limit.")
+        member_ids = list(dict.fromkeys(
+            _normalize_registration_id(item)
+            for item in members.split(",") if item.strip()
+        ))
+        saved_student_ids = set(
+            Student.objects.filter(student_id__in=member_ids).values_list("student_id", flat=True)
+        )
+        missing_student_ids = [student_id for student_id in member_ids if student_id not in saved_student_ids]
+        if missing_student_ids:
+            preview = ", ".join(missing_student_ids[:8])
+            suffix = "…" if len(missing_student_ids) > 8 else ""
+            raise ValueError(
+                "These team members are not in the Student database: " + preview + suffix +
+                ". Import student records first, then create or update the team."
+            )
         matches = list(Team.objects.filter(project_title__iexact=title)[:2])
         if len(matches) > 1:
             raise ValueError("Multiple teams already use this project title; resolve duplicates first.")
@@ -8083,7 +8115,20 @@ def _apply_dynamic_import_row(import_type, values):
         team = teams[0]
         if not team.leader_id or not team.members or not team.member_names:
             raise ValueError(
-                "Team roster is incomplete. Upload the team roster with leader and member details before allocating a mentor."
+                "Team roster is incomplete. Complete the team formation step before allocating a mentor."
+            )
+        team_member_ids = list(dict.fromkeys(
+            _normalize_registration_id(item)
+            for item in team.members.split(",") if item.strip()
+        ))
+        saved_student_ids = set(
+            Student.objects.filter(student_id__in=team_member_ids).values_list("student_id", flat=True)
+        )
+        missing_student_ids = [student_id for student_id in team_member_ids if student_id not in saved_student_ids]
+        if missing_student_ids:
+            raise ValueError(
+                "Student records are missing for this team: " + ", ".join(missing_student_ids[:8]) +
+                ". Import or correct student records before mentor allocation."
             )
         mentor = next(iter(unique_mentors.values()))
         current_allocation = AllocationResult.objects.filter(team_name=team.project_title).first()
