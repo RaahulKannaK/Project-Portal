@@ -713,13 +713,8 @@
                 <option value="allocation">Mentor Allocation</option>
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label fw-semibold">Select operation</label>
-              <select class="form-select" id="coordinatorImportMode" onchange="updateImportUploadLink()">
-                <option value="">Choose operation</option>
-                <option value="new">New Data — add records only</option>
-                <option value="existing">Existing Data — update matching records only</option>
-              </select>
+            <div class="col-md-6 d-flex align-items-end">
+              <div class="alert alert-info w-100 mb-0"><strong>Next:</strong> Choose New Data or Existing Data on the next screen, then select your CSV / Excel file.</div>
             </div>
           </div>
 
@@ -742,7 +737,7 @@
             <div class="data-table-container" id="studentDataView">
               {% if students_data %}<div class="table-responsive"><table class="data-table"><thead><tr><th>Student ID</th><th>Name</th><th>CGPA</th><th>Class</th><th>Username</th></tr></thead><tbody>{% for s in students_data %}<tr><td>{{ s.student_id }}</td><td>{{ s.name }}</td><td>{{ s.cgpa }}</td><td>{{ s.clas }}</td><td>{{ s.username }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="text-center text-muted py-3">No student data found.</p>{% endif %}
             </div>
-            <hr class="my-4"><h5 class="mb-3 import-upload-heading"><i class="fas fa-upload me-2 text-primary"></i>Upload New Data</h5>
+            <hr class="my-4"><h5 class="mb-3 import-upload-heading"><i class="fas fa-upload me-2 text-primary"></i>Upload File</h5>
             <div class="alert alert-info border-0"><strong>Example columns (your CSV headers can be different):</strong><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>student_id</th><th>name</th><th>cgpa</th><th>clas</th><th>password (optional)</th></tr></thead><tbody><tr><td>24UCS201</td><td>Salis</td><td>8.5</td><td>CSE-B</td><td>leave blank for register-number default</td></tr></tbody></table></div><small>Registration / roll number identifies a student. Blank optional fields preserve existing values in Existing Data mode.</small></div>
           </div>
 
@@ -751,7 +746,7 @@
             <div class="d-flex justify-content-between align-items-center mb-3"><h5 class="mb-0"><i class="fas fa-database me-2 text-primary"></i>Existing Guides / Mentors</h5><button type="button" class="btn-view-data" onclick="toggleDataView('mentor')"><i class="fas fa-eye"></i> <span id="mentorViewBtnText">View Data</span></button></div>
             <div class="stats-bar"><div class="stat-pill"><i class="fas fa-chalkboard-teacher"></i><div><div class="number">{{ mentor_count|default:"0" }}</div><div class="label">Total Guides / Mentors</div></div></div></div>
             <div class="data-table-container" id="mentorDataView">{% if mentors_data %}<div class="table-responsive"><table class="data-table"><thead><tr><th>Username</th><th>Name</th><th>Primary Domain</th><th>Experience</th></tr></thead><tbody>{% for m in mentors_data %}<tr><td>{{ m.username }}</td><td>{{ m.name }}</td><td>{{ m.primary_domain }}</td><td>{{ m.experience }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="text-center text-muted py-3">No mentor data found.</p>{% endif %}</div>
-            <hr class="my-4"><h5 class="mb-3"><i class="fas fa-upload me-2 text-primary"></i>Upload New Data</h5>
+            <hr class="my-4"><h5 class="mb-3"><i class="fas fa-upload me-2 text-primary"></i>Upload File</h5>
             <div class="alert alert-info border-0"><strong>Example columns (your CSV headers can be different):</strong><div class="table-responsive mt-2"><table class="table table-sm"><thead><tr><th>username (optional)</th><th>name</th><th>primary_domain (optional)</th><th>experience (optional)</th><th>alternative_domains (optional)</th><th>password (optional)</th></tr></thead><tbody><tr><td>10001</td><td>Dr. Smith</td><td>AI</td><td>5</td><td>ML, Data Science</td><td>leave blank for username default</td></tr></tbody></table></div><small>Only Mentor Name is compulsory. If username is blank, it is generated automatically from the next available number.</small></div>
           </div>
 
@@ -1333,43 +1328,26 @@
 
     function updateImportUploadLink() {
       const type = document.getElementById('coordinatorImportType')?.value || '';
-      const mode = document.getElementById('coordinatorImportMode')?.value || '';
       const link = document.getElementById('coordinatorStartUpload');
       const hint = document.getElementById('coordinatorImportHint');
-      const labels = {student:'student', mentor:'mentor', hod:'hod'};
-      ['student','mentor','hod'].forEach(key => {
-        const panel = document.getElementById('importDetails' + key.charAt(0).toUpperCase() + key.slice(1));
-        const data = document.getElementById(key + 'DataView');
-        const buttonText = document.getElementById(key + 'ViewBtnText');
-        const uploadHeading = panel ? panel.querySelector('.import-upload-heading') : null;
-        if (data && buttonText) {
-          if (mode === 'existing') {
-            data.classList.add('active');
-            buttonText.textContent = 'Hide Data';
-          } else {
-            data.classList.remove('active');
-            buttonText.textContent = 'View Data';
-          }
-        }
-        if (uploadHeading) uploadHeading.textContent = mode === 'existing' ? 'Upload Existing Data for Updates' : 'Upload New Data';
-      });
-      const routes = {
-        student: "{% url 'upload_student_csv' %}",
-        mentor: "{% url 'upload_mentor_csv' %}",
-        hod: "{% url 'upload_hod_csv' %}",
-        team: "{% url 'upload_team_roster' %}",
-        allocation: "{% url 'upload_allocations_csv' %}"
+      const labels = {
+        student: 'Students',
+        mentor: 'Mentors',
+        hod: 'HODs',
+        team: 'Team Roster',
+        allocation: 'Mentor Allocation'
       };
-      if (type && mode && routes[type]) {
-        link.href = routes[type] + "?mode=" + mode;
+      const choiceUrl = "{% url 'coordinator_upload_choice' %}";
+      if (type && labels[type]) {
+        link.href = choiceUrl + "?kind=" + encodeURIComponent(type);
         link.classList.remove('disabled');
         link.removeAttribute('aria-disabled');
-        hint.textContent = mode === 'new' ? 'New Data: only new records will be created.' : 'Existing Data: only matching records will be updated.';
+        hint.textContent = "Continue to choose New Data or Existing Data for " + labels[type] + ".";
       } else {
         link.href = '#';
         link.classList.add('disabled');
         link.setAttribute('aria-disabled', 'true');
-        hint.textContent = 'Select data type and operation to continue.';
+        hint.textContent = 'Select a data type to continue.';
       }
     }
 
