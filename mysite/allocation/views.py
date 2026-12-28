@@ -4519,6 +4519,25 @@ def mentor_list(request):
 @require_http_methods(["GET", "POST"])
 def team_list(request):
     if request.method == "POST":
+        if request.POST.get("action") == "bulk_delete":
+            selected_ids = list(dict.fromkeys(request.POST.getlist("selected_team_ids")))
+            if not selected_ids:
+                messages.error(request, "Select at least one team to delete.")
+                return redirect("team_list")
+            with transaction.atomic():
+                selected_teams = list(Team.objects.filter(id__in=selected_ids))
+                team_titles = [team.project_title for team in selected_teams]
+                ProjectFile.objects.filter(team_name__in=team_titles).delete()
+                ProjectRemarks.objects.filter(team_name__in=team_titles).delete()
+                ZerothReviewRemark.objects.filter(team_name__in=team_titles).delete()
+                FirstReviewRemark.objects.filter(team_name__in=team_titles).delete()
+                SecondReviewRemark.objects.filter(team_name__in=team_titles).delete()
+                ThirdReviewRemark.objects.filter(team_name__in=team_titles).delete()
+                AllocationResult.objects.filter(team_name__in=team_titles).delete()
+                Team.objects.filter(id__in=selected_ids).delete()
+            messages.success(request, f"Deleted {len(selected_teams)} selected team(s) and their related review/allocation records.")
+            return redirect("team_list")
+
         approved_ids = request.POST.getlist('approved_ids')
         modified_ids = request.POST.getlist('modified_ids')
         
