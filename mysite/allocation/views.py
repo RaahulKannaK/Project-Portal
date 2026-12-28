@@ -2810,6 +2810,7 @@ def save_allocations(request):
 
     try:
         from django.db import transaction
+        from django.db.models import Q
 
         data = json.loads(request.body)
         allocations = data.get("allocations", [])
@@ -2826,15 +2827,12 @@ def save_allocations(request):
                 " ".join(name.replace("\u00a0", " ").split()).casefold()
                 for name in deleted_team_names
             }
-            deleted_count = 0
+            from django.db.models import Q
+            delete_query = Q()
+            for name in deleted_team_names:
+                delete_query |= Q(team_name__iexact=name)
             with transaction.atomic():
-                for saved in AllocationResult.objects.all():
-                    saved_key = " ".join(
-                        (saved.team_name or "").replace("\u00a0", " ").split()
-                    ).casefold()
-                    if saved_key in deleted_keys:
-                        saved.delete()
-                        deleted_count += 1
+                deleted_count, _ = AllocationResult.objects.filter(delete_query).delete()
 
             return JsonResponse({
                 "status": "success",
@@ -2858,16 +2856,15 @@ def save_allocations(request):
             # Normalize whitespace and case before resolving a team. Older imported
             # project titles can contain repeated spaces or non-breaking spaces.
             normalized_team = " ".join(team_value.replace("\u00a0", " ").split()).casefold()
-            team_matches = [
-                team for team in Team.objects.all()
-                if " ".join((team.project_title or "").replace("\u00a0", " ").split()).casefold()
-                == normalized_team
-            ]
-            saved_matches = [
-                saved for saved in AllocationResult.objects.all()
-                if " ".join((saved.team_name or "").replace("\u00a0", " ").split()).casefold()
-                == normalized_team
-            ]
+            # Resolve only the requested project in SQL. Loading every Team and
+            # AllocationResult row for each edited row caused TiDB scans and
+            # Gunicorn timeouts on the free Render instance.
+            team_matches = list(
+                Team.objects.filter(project_title__iexact=team_value)[:2]
+            )
+            saved_matches = list(
+                AllocationResult.objects.filter(team_name__iexact=team_value)[:2]
+            )
 
             # Existing allocation rows are editable even if their original Team
             # record was renamed, duplicated, or removed after allocation.
@@ -2915,11 +2912,11 @@ def save_allocations(request):
 
             # Manual mentor assignment only needs a mentor; domain fields are optional.
             normalized_mentor = " ".join(mentor_value.split()).casefold()
-            mentor_matches = [
-                mentor for mentor in Mentor.objects.all()
-                if " ".join((mentor.name or "").split()).casefold() == normalized_mentor
-                or " ".join((mentor.username or "").split()).casefold() == normalized_mentor
-            ]
+            mentor_matches = list(
+                Mentor.objects.filter(
+                    Q(name__iexact=mentor_value) | Q(username__iexact=mentor_value)
+                )[:2]
+            )
             mentor_by_id = {mentor.pk: mentor for mentor in mentor_matches}
             if len(mentor_by_id) != 1:
                 errors.append(
@@ -2945,10 +2942,11 @@ def save_allocations(request):
 
         with transaction.atomic():
             if deleted_team_names:
-                deleted_keys = { " ".join(name.split()).casefold() for name in deleted_team_names }
-                for saved in AllocationResult.objects.all():
-                    if " ".join((saved.team_name or "").split()).casefold() in deleted_keys:
-                        saved.delete()
+                from django.db.models import Q
+                delete_query = Q()
+                for name in deleted_team_names:
+                    delete_query |= Q(team_name__iexact=name)
+                AllocationResult.objects.filter(delete_query).delete()
             for team, target_team_name, mentor, alloc in prepared:
                 AllocationResult.objects.update_or_create(
                     team_name=target_team_name,
