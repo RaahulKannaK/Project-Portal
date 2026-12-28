@@ -2890,6 +2890,12 @@ def save_allocations(request):
                 )
                 continue
 
+            if not team_record:
+                errors.append(
+                    f"Row {index}: a matching Team record is required. Complete team formation before mentor allocation."
+                )
+                continue
+
             # Confirm that every roster member exists before a mentor can be assigned.
             if team_record:
                 member_ids = list(dict.fromkeys(
