@@ -2630,7 +2630,27 @@ def allocate_view(request):
                 "alt_domains": json.dumps(alt_list),
             })
 
-        saved_rows = list(AllocationResult.objects.all().order_by("team_name"))
+        # AllocationResult has no unique constraint on team_name, so older
+        # imports/manual saves may leave duplicate rows for the same project.
+        # Display one row per normalized project title, keeping the newest row.
+        import re
+        import unicodedata
+
+        def _allocation_title_key(value):
+            value = unicodedata.normalize("NFKC", str(value or "")).casefold()
+            return " ".join(re.sub(r"[^\\w]+", " ", value, flags=re.UNICODE).split())
+
+        saved_rows = list(AllocationResult.objects.all().order_by("-id"))
+        unique_saved_rows = []
+        seen_allocation_titles = set()
+        for row in saved_rows:
+            title_key = _allocation_title_key(row.team_name)
+            if not title_key or title_key in seen_allocation_titles:
+                continue
+            seen_allocation_titles.add(title_key)
+            unique_saved_rows.append(row)
+
+        unique_saved_rows.sort(key=lambda row: _allocation_title_key(row.team_name))
         allocations = [{
             "team_name": row.team_name,
             "team_domain": row.team_domain,
@@ -2639,10 +2659,10 @@ def allocate_view(request):
             "similarity_score": row.similarity_score,
             "experience": row.experience,
             "reason": row.reason,
-        } for row in saved_rows]
+        } for row in unique_saved_rows]
         avg_similarity = round(
-            sum(float(row.similarity_score or 0) for row in saved_rows) / len(saved_rows), 1
-        ) if saved_rows else 0
+            sum(float(row.similarity_score or 0) for row in unique_saved_rows) / len(unique_saved_rows), 1
+        ) if unique_saved_rows else 0
 
         return render(request, "coordinator/men_team_result.html", {
             "allocations": allocations,
