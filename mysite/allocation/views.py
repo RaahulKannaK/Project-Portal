@@ -4410,7 +4410,77 @@ def three_stu(request):
         "ppt_url": existing_ppt_url,  # Pass URL directly, not DB object
     })
 
+def _mentor_name_key(name):
+    """Normalize honorifics/punctuation and token order, but retain every name initial."""
+    import re
+    ignored = {"dr", "doctor", "mr", "mrs", "ms", "miss", "prof", "professor"}
+    parts = re.findall(r"[a-z0-9]+", (name or "").casefold())
+    parts = [part for part in parts if part not in ignored]
+    return tuple(sorted(parts))
+
+
+def _find_mentor_by_normalized_name(name):
+    key = _mentor_name_key(name)
+    if not key:
+        return None
+    matches = [mentor for mentor in Mentor.objects.all().only("id", "username", "name")
+               if _mentor_name_key(mentor.name) == key]
+    if len(matches) > 1:
+        raise ValueError("Multiple mentor records already match this name. Please resolve the existing duplicates first.")
+    return matches[0] if matches else None
+
+
+@require_http_methods(["GET", "POST"])
 def mentor_list(request):
+    coordinator_id = request.session.get("coordinator_id")
+    if not coordinator_id:
+        return redirect("login")
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "add":
+            name = request.POST.get("name", "").strip()
+            username = request.POST.get("username", "").strip()
+            if not name:
+                messages.error(request, "Mentor name is required.")
+            else:
+                try:
+                    duplicate = _find_mentor_by_normalized_name(name)
+                    if duplicate:
+                        messages.error(request, f"{duplicate.name} already exists (username {duplicate.username}). Use Existing Data to update this mentor instead.")
+                    elif username and (Mentor.objects.filter(username=username).exists() or Mentor_Login.objects.filter(username=username).exists()):
+                        messages.error(request, "That username is already in use.")
+                    else:
+                        if not username:
+                            numbers = []
+                            for value in Mentor.objects.values_list("username", flat=True):
+                                try:
+                                    if int(value) >= 10001: numbers.append(int(value))
+                                except (TypeError, ValueError): pass
+                            username = str(max(numbers, default=10000) + 1)
+                            while Mentor.objects.filter(username=username).exists() or Mentor_Login.objects.filter(username=username).exists():
+                                username = str(int(username) + 1)
+                        domain = request.POST.get("primary_domain", "").strip()
+                        exp = request.POST.get("experience", "0").strip() or "0"
+                        alt = request.POST.get("alternative_domains", "").strip()
+                        Mentor.objects.create(username=username, name=name, primary_domain=domain, experience=max(0, int(float(exp))), alternative_domains=alt or None)
+                        Mentor_Login.objects.create(username=username, name=name, password=username)
+                        messages.success(request, f"Mentor {name} added successfully. Username and default password: {username}.")
+                except (ValueError, TypeError) as exc:
+                    messages.error(request, str(exc) or "Enter a valid experience value.")
+        elif action == "delete":
+            username = request.POST.get("username", "").strip()
+            mentor = get_object_or_404(Mentor, username=username)
+            with transaction.atomic():
+                AllocationResult.objects.filter(mentor_name=mentor.name).delete()
+                Mentor_Login.objects.filter(username=username).delete()
+                mentor.delete()
+            messages.success(request, f"{mentor.name} was deleted. Related mentor allocations were cleared.")
+        return redirect("men_list")
+
+    mentors = Mentor.objects.all().order_by("name")
+    return render(request, "coordinator/men_list.html", {"mentors": mentors})
+
     mentors = Mentor.objects.all()
     return render(request, "coordinator/men_list.html", {"mentors": mentors})
 
@@ -7815,9 +7885,11 @@ def _apply_dynamic_import_row(import_type, values):
                 next_number += 1
             username = str(next_number)
 
-        if mode == "new" and not (values.get("username") or "").strip():
-            if Mentor.objects.filter(name__iexact=mentor_name).exists():
-                raise ValueError("A mentor with this name already exists. Choose Existing Data and map the username if needed.")
+        duplicate_by_name = _find_mentor_by_normalized_name(mentor_name)
+        if duplicate_by_name and (not existing_mentor or duplicate_by_name.username != existing_mentor.username):
+            raise ValueError(f"Mentor name matches existing record '{duplicate_by_name.name}' (username {duplicate_by_name.username}). Choose Existing Data to update that mentor.")
+        if mode == "new" and not (values.get("username") or "").strip() and duplicate_by_name:
+            raise ValueError("A mentor with this name already exists. Choose Existing Data to update the existing mentor.")
 
         experience_value = (values.get("experience") or "").strip()
         experience = int(float(experience_value)) if experience_value else None
