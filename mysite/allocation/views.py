@@ -8101,6 +8101,12 @@ def _apply_dynamic_import_row(import_type, values):
             raise ValueError("Project title and assigned mentor are required.")
 
         mode = mode or "new"
+        existing_team_for_mode = Team.objects.filter(project_title__iexact=team_name).first()
+        current_allocation = AllocationResult.objects.filter(team_name=existing_team_for_mode.project_title).first() if existing_team_for_mode else None
+        if mode == "new" and current_allocation:
+            raise ValueError("Team already has an allocation. Existing allocation was kept; choose Existing Data to update it.")
+        if mode == "existing" and not current_allocation:
+            raise ValueError("This team has no saved allocation. Choose New Data to create its first allocation.")
         try:
             student_rows = json.loads(values.get("student_rows") or "[]")
         except (TypeError, ValueError):
@@ -8218,11 +8224,6 @@ def _apply_dynamic_import_row(import_type, values):
             )
 
         # STEP 4 — save the assignment only after all three checks pass.
-        current_allocation = AllocationResult.objects.filter(team_name=team.project_title).first()
-        if mode == "new" and current_allocation:
-            raise ValueError("Team already has an allocation. Existing allocation was kept; choose Existing Data to update it.")
-        if mode == "existing" and not current_allocation:
-            raise ValueError("This team has no saved allocation. Choose New Data to create its first allocation.")
         try:
             score = float(values.get("similarity_score") or 0)
         except (TypeError, ValueError):
