@@ -2844,6 +2844,17 @@ def save_allocations(request):
         prepared = []
         errors = []
 
+        # Load only the small set of Team fields needed for title resolution once.
+        # Normalize whitespace/case so Excel titles with NBSP or repeated spaces
+        # still match the corresponding saved Team record.
+        team_title_lookup = {}
+        for candidate in Team.objects.only("id", "project_title", "domain", "members"):
+            candidate_key = " ".join(
+                str(candidate.project_title or "").replace(chr(160), " ").split()
+            ).casefold()
+            if candidate_key:
+                team_title_lookup.setdefault(candidate_key, []).append(candidate)
+
         for index, alloc in enumerate(allocations, start=1):
             team_value = (alloc.get("teamName") or "").strip()
             mentor_value = (alloc.get("mentorName") or "").strip()
@@ -2853,15 +2864,10 @@ def save_allocations(request):
                 errors.append(f"Row {index}: both team and mentor are required.")
                 continue
 
-            # Normalize whitespace and case before resolving a team. Older imported
-            # project titles can contain repeated spaces or non-breaking spaces.
-            normalized_team = " ".join(team_value.replace("\u00a0", " ").split()).casefold()
-            # Resolve only the requested project in SQL. Loading every Team and
-            # AllocationResult row for each edited row caused TiDB scans and
-            # Gunicorn timeouts on the free Render instance.
-            team_matches = list(
-                Team.objects.filter(project_title__iexact=team_value)[:2]
-            )
+            # Resolve using normalized project titles; saved allocations are
+            # still queried by the submitted title for legacy renamed teams.
+            normalized_team = " ".join(team_value.replace(chr(160), " ").split()).casefold()
+            team_matches = team_title_lookup.get(normalized_team, [])[:2]
             saved_matches = list(
                 AllocationResult.objects.filter(team_name__iexact=team_value)[:2]
             )
