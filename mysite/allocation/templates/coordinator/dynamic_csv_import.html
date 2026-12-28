@@ -44,7 +44,7 @@
 <div class="container page-shell py-4 py-md-5">
   <div class="page-top d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div><div class="small text-uppercase fw-bold mb-2" style="letter-spacing:.12em;color:#a7f3d0">Coordinator workspace</div><h2 class="fw-bold mb-1">{{ import_label }} Import</h2><p class="mb-2">Upload your existing file, match its columns and review the data before saving.</p><span class="badge rounded-pill text-bg-light text-success">{{ upload_mode_label }}</span></div>
-    <a class="btn btn-outline-light" href="{% url back_url %}"><i class="me-1">←</i> Back</a>
+    <a class="btn btn-outline-light" href="{% url back_url %}?kind={{ import_type }}"><i class="me-1">←</i> Back</a>
   </div>
   {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
   {% if success %}
