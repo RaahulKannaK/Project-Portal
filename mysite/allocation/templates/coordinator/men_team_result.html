@@ -226,7 +226,13 @@
       vertical-align: middle;
       box-shadow: 0 2px 8px rgba(1, 51, 40, 0.06);
       border-radius: 12px;
-      overflow: hidden;
+      overflow: visible;
+      position: relative;
+    }
+
+    .edit-table tr:focus-within {
+      position: relative;
+      z-index: 20;
     }
 
     .edit-table tr:hover td {
@@ -788,7 +794,7 @@
         this.input.addEventListener('input', (e) => this.handleInput(e));
         this.input.addEventListener('keydown', (e) => this.handleKeydown(e));
         this.input.addEventListener('focus', () => {
-          if (this.input.value.trim()) this.showList();
+          if (this.input.value.trim()) this.handleInput({ target: this.input });
         });
         document.addEventListener('click', (e) => {
           if (!this.container.contains(e.target)) this.hideList();
@@ -798,16 +804,21 @@
       handleInput(e) {
         const query = e.target.value.toLowerCase().trim();
         if (!query) {
+          this.filteredItems = [];
           this.hideList();
           return;
         }
 
-        this.filteredItems = this.dataSource.filter(item => {
-          return this.filterFields.some(field => {
-            const val = (item[field] || '').toLowerCase();
-            return val.includes(query);
-          });
-        });
+        // Match from the beginning first, then show contains-matches.
+        // Convert every searchable value safely to text so optional fields
+        // cannot break the dropdown while the user is typing.
+        const searchable = this.dataSource.map(item => ({
+          item,
+          values: this.filterFields.map(field => String(item[field] ?? '').toLowerCase().trim()).filter(Boolean)
+        }));
+        const startsWith = searchable.filter(entry => entry.values.some(value => value.startsWith(query)));
+        const contains = searchable.filter(entry => !startsWith.includes(entry) && entry.values.some(value => value.includes(query)));
+        this.filteredItems = [...startsWith, ...contains].map(entry => entry.item);
 
         this.selectedIndex = -1;
         this.renderList();
