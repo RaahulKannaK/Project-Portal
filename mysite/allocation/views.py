@@ -8093,70 +8093,150 @@ def _apply_dynamic_import_row(import_type, values):
                 domain=values.get("domain") or "",
             )
     elif import_type in ("allocation", "allocation_new", "allocation_existing"):
-        # This path records assignments already made by the department.
-        # It deliberately does not call the ML allocation algorithm or create
-        # teams/mentors. Both references must already exist in the database.
+        # Four-stage import pipeline: students -> team formation -> mentor
+        # resolution -> allocation. Each project is processed once per batch.
         team_name = (values.get("team_name") or "").strip()
         mentor_value = (values.get("mentor") or "").strip()
         if not team_name or not mentor_value:
-            raise ValueError("Team name and assigned mentor are required.")
+            raise ValueError("Project title and assigned mentor are required.")
 
-        teams = list(Team.objects.filter(project_title__iexact=team_name)[:2])
-        if not teams:
-            raise ValueError("Team not found. Import/create the team before importing its allocation.")
-        if len(teams) > 1:
-            raise ValueError("More than one team has this name. Resolve duplicate team names before importing.")
+        mode = mode or "new"
+        try:
+            student_rows = json.loads(values.get("student_rows") or "[]")
+        except (TypeError, ValueError):
+            student_rows = []
+        unique_members = {}
+        for member in student_rows:
+            sid = _normalize_registration_id(member.get("student_id", ""))
+            name = str(member.get("name") or "").strip()
+            if sid:
+                unique_members.setdefault(sid, {"student_id": sid, "name": name, "clas": str(member.get("clas") or "").strip()})
 
-        mentors = list(
-            Mentor.objects.filter(username__iexact=mentor_value) |
-            Mentor.objects.filter(name__iexact=mentor_value)
-        )
-        # De-duplicate a mentor that matched both username and name.
-        unique_mentors = {mentor.pk: mentor for mentor in mentors}
-        if not unique_mentors:
-            raise ValueError("Mentor not found. Use an existing mentor name or staff username.")
-        if len(unique_mentors) > 1:
-            raise ValueError("Mentor value matches multiple records. Use the unique staff username.")
-
-        team = teams[0]
-        if not team.leader_id or not team.members or not team.member_names:
-            raise ValueError(
-                "Team roster is incomplete. Complete the team formation step before allocating a mentor."
+        # STEP 1 — check students. Existing registration numbers are reused;
+        # only missing students are created in New Data mode.
+        for sid, member in unique_members.items():
+            student = Student.objects.filter(student_id=sid).first()
+            if student:
+                continue
+            if mode == "existing":
+                raise ValueError("Student " + sid + " is not in the database. Existing Data only updates saved records.")
+            if not member["name"]:
+                raise ValueError("New student " + sid + " has no name in the file.")
+            Student.objects.create(
+                student_id=sid, name=member["name"], cgpa=0,
+                clas=member["clas"],
             )
+            Stu_Login.objects.get_or_create(username=sid, defaults={"password": sid})
+
+        # STEP 2 — check / form the project team. The first distinct student
+        # in the file becomes the leader. Existing teams are never duplicated.
+        teams = list(Team.objects.filter(project_title__iexact=team_name)[:2])
+        if len(teams) > 1:
+            raise ValueError("Duplicate Team records use this project title. Resolve them before allocation.")
+        team = teams[0] if teams else None
+        if team is None:
+            if mode == "existing":
+                raise ValueError("Team '" + team_name + "' is not in the database. Existing Data cannot create a new team.")
+            if not unique_members:
+                raise ValueError("No student registration numbers were mapped. Add student columns or create the team first.")
+            member_ids = list(unique_members.keys())
+            member_names = [unique_members[sid]["name"] for sid in member_ids]
+            if any(not name for name in member_names):
+                raise ValueError("Every new team member needs a student name.")
+            first_member = unique_members[member_ids[0]]
+            team = Team.objects.create(
+                project_title=team_name,
+                leader_id=member_ids[0],
+                members=", ".join(member_ids),
+                member_names=", ".join(member_names),
+                student_class=first_member["clas"] or "",
+                domain=values.get("team_domain") or "",
+            )
+        elif mode == "existing" and unique_members:
+            # Existing mode updates the roster only when the spreadsheet
+            # explicitly contains member data; saved mentor allocations remain.
+            member_ids = list(unique_members.keys())
+            member_names = [unique_members[sid]["name"] for sid in member_ids]
+            if any(not name for name in member_names):
+                raise ValueError("A mapped team member has no name.")
+            team.leader_id = member_ids[0]
+            team.members = ", ".join(member_ids)
+            team.member_names = ", ".join(member_names)
+            if values.get("team_domain"):
+                team.domain = values["team_domain"]
+            team.save(update_fields=["leader_id", "members", "member_names", "domain"])
+
+        if not team.leader_id or not team.members or not team.member_names:
+            raise ValueError("Team '" + team_name + "' has no complete roster. Add student columns to the file or complete Team Formation first.")
         team_member_ids = list(dict.fromkeys(
-            _normalize_registration_id(item)
-            for item in team.members.split(",") if item.strip()
+            _normalize_registration_id(item) for item in (team.members or "").split(",") if item.strip()
         ))
         saved_student_ids = set(
             Student.objects.filter(student_id__in=team_member_ids).values_list("student_id", flat=True)
         )
-        missing_student_ids = [student_id for student_id in team_member_ids if student_id not in saved_student_ids]
+        missing_student_ids = [sid for sid in team_member_ids if sid not in saved_student_ids]
         if missing_student_ids:
-            raise ValueError(
-                "Student records are missing for this team: " + ", ".join(missing_student_ids[:8]) +
-                ". Import or correct student records before mentor allocation."
+            raise ValueError("Student records missing for this team: " + ", ".join(missing_student_ids[:8]))
+
+        # STEP 3 — resolve the mentor using username first, then the shared
+        # normalized-name rule. Honorifics and token order are ignored, but
+        # every initial is retained (so 'Sakthivel A S' remains different).
+        mentor_username = (values.get("mentor_username") or "").strip()
+        mentor = Mentor.objects.filter(username__iexact=mentor_username).first() if mentor_username else None
+        if not mentor:
+            mentor_key = _mentor_name_key(mentor_value)
+            mentor_matches = [
+                item for item in Mentor.objects.all().only(
+                    "id", "username", "name", "primary_domain", "experience", "alternative_domains"
+                ) if _mentor_name_key(item.name) == mentor_key
+            ]
+            if len(mentor_matches) > 1:
+                raise ValueError("More than one saved mentor matches '" + mentor_value + "'. Resolve the duplicate mentor records first.")
+            mentor = mentor_matches[0] if mentor_matches else None
+        if mentor is None:
+            if mode == "existing":
+                raise ValueError("Mentor '" + mentor_value + "' is not in the database. Existing Data cannot create a mentor.")
+            used_numbers = []
+            for existing_username in list(Mentor.objects.values_list("username", flat=True)) + list(Mentor_Login.objects.values_list("username", flat=True)):
+                try:
+                    number = int(str(existing_username).strip())
+                    if number >= 10001:
+                        used_numbers.append(number)
+                except (TypeError, ValueError):
+                    continue
+            next_number = max(used_numbers, default=10000) + 1
+            while Mentor.objects.filter(username=str(next_number)).exists() or Mentor_Login.objects.filter(username=str(next_number)).exists():
+                next_number += 1
+            mentor = Mentor.objects.create(
+                username=str(next_number), name=mentor_value,
+                primary_domain=values.get("mentor_domain") or "",
+                experience=max(0, int(float(values.get("experience") or 0))),
+                alternative_domains=values.get("alt_domains") or None,
             )
-        mentor = next(iter(unique_mentors.values()))
+            Mentor_Login.objects.get_or_create(
+                username=str(next_number), defaults={"name": mentor_value, "password": str(next_number)}
+            )
+
+        # STEP 4 — save the assignment only after all three checks pass.
         current_allocation = AllocationResult.objects.filter(team_name=team.project_title).first()
-        if import_type == "allocation_new" and current_allocation:
-            raise ValueError("This team already has a mentor allocation. Choose Existing Data to update it.")
-        if import_type == "allocation_existing" and not current_allocation:
-            raise ValueError("This team has no saved allocation yet. Choose New Data to add it.")
+        if mode == "new" and current_allocation:
+            raise ValueError("Team already has an allocation. Existing allocation was kept; choose Existing Data to update it.")
+        if mode == "existing" and not current_allocation:
+            raise ValueError("This team has no saved allocation. Choose New Data to create its first allocation.")
         try:
             score = float(values.get("similarity_score") or 0)
         except (TypeError, ValueError):
             raise ValueError("Similarity score must be numeric.")
-
         AllocationResult.objects.update_or_create(
             team_name=team.project_title,
             defaults={
                 "team_domain": values.get("team_domain") or team.domain or "",
                 "mentor_name": mentor.name,
-                "mentor_domain": values.get("mentor_domain") or mentor.primary_domain,
+                "mentor_domain": values.get("mentor_domain") or mentor.primary_domain or "",
                 "alt_domains": values.get("alt_domains") or mentor.alternative_domains or "",
                 "experience": values.get("experience") or str(mentor.experience),
                 "similarity_score": score,
-                "reason": values.get("reason") or "Imported existing allocation",
+                "reason": values.get("reason") or "Imported through four-step mentor allocation",
             },
         )
     else:
