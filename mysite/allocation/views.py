@@ -2864,13 +2864,34 @@ def save_allocations(request):
                 team_title_lookup.setdefault(candidate_key, []).append(candidate)
                 team_title_candidates.append((candidate_key, candidate))
 
-        # Build the saved-allocation lookup once too. A dictionary lookup is
-        # O(1) average and avoids one TiDB query for every edited row.
+        # Fetch only saved allocations whose names are in this submitted batch.
+        # Never scan the entire AllocationResult table on the Render free instance.
+        requested_names = list(dict.fromkeys(
+            str(item.get("teamName") or "").strip()
+            for item in allocations if str(item.get("teamName") or "").strip()
+        ))
+        saved_query = Q()
+        for requested_name in requested_names:
+            saved_query |= Q(team_name__iexact=requested_name)
         saved_allocation_lookup = {}
-        for saved in AllocationResult.objects.only("id", "team_name"):
-            saved_key = _manual_team_title_key(saved.team_name)
-            if saved_key:
-                saved_allocation_lookup.setdefault(saved_key, []).append(saved)
+        if requested_names:
+            for saved in AllocationResult.objects.filter(saved_query).only("id", "team_name"):
+                saved_key = _manual_team_title_key(saved.team_name)
+                if saved_key:
+                    saved_allocation_lookup.setdefault(saved_key, []).append(saved)
+
+        # Resolve mentors from one small roster read rather than one SQL query
+        # per edited row.
+        mentor_lookup = {}
+        for mentor_obj in Mentor.objects.only(
+            "id", "name", "username", "primary_domain", "alternative_domains", "experience"
+        ):
+            for mentor_key in {
+                " ".join(str(mentor_obj.name or "").split()).casefold(),
+                " ".join(str(mentor_obj.username or "").split()).casefold(),
+            }:
+                if mentor_key:
+                    mentor_lookup.setdefault(mentor_key, []).append(mentor_obj)
 
         for index, alloc in enumerate(allocations, start=1):
             team_value = (alloc.get("teamName") or "").strip()
@@ -2929,11 +2950,7 @@ def save_allocations(request):
 
             # Manual mentor assignment only needs a mentor; domain fields are optional.
             normalized_mentor = " ".join(mentor_value.split()).casefold()
-            mentor_matches = list(
-                Mentor.objects.filter(
-                    Q(name__iexact=mentor_value) | Q(username__iexact=mentor_value)
-                )[:2]
-            )
+            mentor_matches = mentor_lookup.get(normalized_mentor, [])[:2]
             mentor_by_id = {mentor.pk: mentor for mentor in mentor_matches}
             if len(mentor_by_id) != 1:
                 errors.append(
@@ -2957,29 +2974,48 @@ def save_allocations(request):
                 "message": "Enter at least one complete team and mentor assignment, or remove an existing allocation."
             }, status=400)
 
+        to_create = []
+        to_update = []
+        existing_for_update = {
+            _manual_team_title_key(saved.team_name): saved
+            for matches in saved_allocation_lookup.values()
+            for saved in matches
+        }
+        for team, target_team_name, mentor, alloc in prepared:
+            values = {
+                "team_domain": (alloc.get("teamDomain") or "").strip()
+                    or (team.domain if team else "") or "",
+                "mentor_name": mentor.name,
+                "mentor_domain": (alloc.get("mentorDomain") or "").strip()
+                    or mentor.primary_domain or "",
+                "experience": "Expert" if (mentor.experience or 0) >= 4 else "Beginner",
+                "similarity_score": 0,
+                "reason": "Manually assigned by coordinator",
+                "alt_domains": mentor.alternative_domains or "",
+            }
+            existing = existing_for_update.get(_manual_team_title_key(target_team_name))
+            if existing:
+                for field, value in values.items():
+                    setattr(existing, field, value)
+                to_update.append(existing)
+            else:
+                to_create.append(AllocationResult(team_name=target_team_name, **values))
+
         with transaction.atomic():
             if deleted_team_names:
-                from django.db.models import Q
                 delete_query = Q()
                 for name in deleted_team_names:
                     delete_query |= Q(team_name__iexact=name)
                 AllocationResult.objects.filter(delete_query).delete()
-            for team, target_team_name, mentor, alloc in prepared:
-                AllocationResult.objects.update_or_create(
-                    team_name=target_team_name,
-                    defaults={
-                        "team_domain": (alloc.get("teamDomain") or "").strip()
-                            or (team.domain if team else "")
-                            or "",
-                        "mentor_name": mentor.name,
-                        "mentor_domain": (alloc.get("mentorDomain") or "").strip()
-                            or mentor.primary_domain or "",
-                        "experience": "Expert" if (mentor.experience or 0) >= 4 else "Beginner",
-                        "similarity_score": 0,
-                        "reason": "Manually assigned by coordinator",
-                        "alt_domains": mentor.alternative_domains or "",
-                    }
+            if to_update:
+                AllocationResult.objects.bulk_update(
+                    to_update,
+                    ["team_domain", "mentor_name", "mentor_domain", "experience",
+                     "similarity_score", "reason", "alt_domains"],
+                    batch_size=50,
                 )
+            if to_create:
+                AllocationResult.objects.bulk_create(to_create, batch_size=50)
 
         return JsonResponse({
             "status": "success",
