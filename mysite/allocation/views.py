@@ -4478,12 +4478,14 @@ def mentor_list(request):
             elif duplicate and duplicate.username != username:
                 messages.error(request, f"This name matches {duplicate.name} ({duplicate.username}).")
             else:
+                old_name = mentor.name
                 mentor.name = name
                 mentor.primary_domain = request.POST.get("primary_domain", "").strip()
                 mentor.alternative_domains = request.POST.get("alternative_domains", "").strip() or None
                 mentor.experience = max(0, int(float(request.POST.get("experience", "0") or "0")))
                 mentor.save()
                 Mentor_Login.objects.filter(username=username).update(name=name)
+                AllocationResult.objects.filter(mentor_name=old_name).update(mentor_name=name)
                 messages.success(request, f"{name} updated successfully.")
         elif action == "delete":
             username = request.POST.get("username", "").strip()
