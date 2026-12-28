@@ -8224,12 +8224,16 @@ def dynamic_csv_import(request, import_type):
         },
         "allocation": {
             "label": "Mentor allocations",
-            "fields": ["team_name", "mentor", "team_domain", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"],
+            "fields": ["team_name", "student_id", "student_name", "student_class", "team_domain", "mentor", "mentor_username", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"],
             "required": ["team_name", "mentor"],
             "aliases": {
                 "team_name": ["team", "team name", "project", "project name", "project title", "project title/name", "project topic", "title"],
-                "mentor": ["mentor", "mentor name", "staff", "staff name", "faculty", "faculty name", "mentor username", "mentor id", "mentor code", "allocated mentor", "assigned mentor", "allotted mentor", "mentor allotted", "allocated faculty", "assigned faculty", "faculty assigned", "guide", "guide name", "project guide", "staff id", "employee id"],
+                "student_id": ["registration number", "register number", "register no", "reg no", "regno", "roll number", "roll no", "student id", "student_id"],
+                "student_name": ["student name", "member name", "name", "full name"],
+                "student_class": ["class", "section", "department", "branch", "student class"],
                 "team_domain": ["team domain", "project domain", "domain"],
+                "mentor": ["mentor", "mentor name", "staff", "staff name", "faculty", "faculty name", "allocated mentor", "assigned mentor", "allotted mentor", "mentor allotted", "allocated faculty", "assigned faculty", "guide", "guide name", "project guide"],
+                "mentor_username": ["mentor username", "mentor id", "mentor code", "staff id", "employee id", "faculty id"],
                 "mentor_domain": ["mentor domain", "specialization", "specialisation"],
                 "alt_domains": ["alternative domains", "other domains", "alt domains"],
                 "experience": ["experience", "years experience"],
@@ -8563,9 +8567,9 @@ def dynamic_csv_import(request, import_type):
                             job.total_rows = len(aggregated)
                             mapping = {field: field for field in aggregated[0].keys()}
                     elif not error and import_type == "allocation":
-                        # Allocation spreadsheets often repeat a project title or mentor
-                        # only on the first row of a team's member block. Carry those values
-                        # down and create exactly one allocation row per project title.
+                        # Build one compact pipeline item per project. Student rows
+                        # are retained so the importer can validate/create students,
+                        # form the team, resolve the mentor, and save the allocation.
                         source_rows = json.loads(job.payload)
                         grouped_allocations = {}
                         active_title = ""
@@ -8580,34 +8584,44 @@ def dynamic_csv_import(request, import_type):
                                 active_mentor = mentor_value
                             if not active_title:
                                 continue
-                            group_key = active_title.casefold()
+                            group_key = " ".join(active_title.split()).casefold()
                             current = grouped_allocations.setdefault(group_key, {
-                                "team_name": active_title,
-                                "mentor": active_mentor,
-                                "team_domain": "",
-                                "mentor_domain": "",
-                                "alt_domains": "",
-                                "experience": "",
-                                "similarity_score": "",
-                                "reason": "",
+                                "team_name": active_title, "mentor": active_mentor,
+                                "mentor_username": "", "team_domain": "", "mentor_domain": "",
+                                "alt_domains": "", "experience": "", "similarity_score": "",
+                                "reason": "", "student_rows": [],
                             })
                             if active_mentor:
-                                if current["mentor"] and current["mentor"].casefold() != active_mentor.casefold():
-                                    error = (
-                                        "Project '" + active_title +
-                                        "' has more than one assigned mentor in the file. Keep one mentor per project."
-                                    )
+                                if current["mentor"] and _mentor_name_key(current["mentor"]) != _mentor_name_key(active_mentor):
+                                    error = "Project '" + active_title + "' has more than one assigned mentor. Keep one mentor per project."
                                     break
                                 current["mentor"] = active_mentor
-                            for optional_field in ("team_domain", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"):
+                            for optional_field in ("mentor_username", "team_domain", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"):
                                 source_column = mapping.get(optional_field, "")
                                 value = str(source.get(source_column, "") or "").strip() if source_column else ""
                                 if value and not current[optional_field]:
                                     current[optional_field] = value
+                            student_id_column = mapping.get("student_id", "")
+                            student_name_column = mapping.get("student_name", "")
+                            student_id = _normalize_registration_id(source.get(student_id_column, "")) if student_id_column else ""
+                            student_name = str(source.get(student_name_column, "") or "").strip() if student_name_column else ""
+                            if student_id or student_name:
+                                current["student_rows"].append({
+                                    "student_id": student_id, "name": student_name,
+                                    "clas": str(source.get(mapping.get("student_class", ""), "") or "").strip()
+                                        if mapping.get("student_class") else "",
+                                })
                         if not grouped_allocations:
                             error = "No project/team rows found. Map Project Title or Team Name and Assigned Mentor."
                         else:
-                            aggregated = list(grouped_allocations.values())
+                            aggregated = []
+                            for group in grouped_allocations.values():
+                                unique_members = {}
+                                for member in group.pop("student_rows"):
+                                    if member["student_id"]:
+                                        unique_members.setdefault(member["student_id"], member)
+                                group["student_rows"] = json.dumps(list(unique_members.values()), ensure_ascii=False)
+                                aggregated.append(group)
                             job.payload = json.dumps(aggregated, ensure_ascii=False)
                             job.total_rows = len(aggregated)
                             mapping = {field: field for field in aggregated[0].keys()}
