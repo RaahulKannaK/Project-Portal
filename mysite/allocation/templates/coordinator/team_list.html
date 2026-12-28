@@ -724,6 +724,7 @@
                     <table id="teamTable">
                         <thead>
                             <tr>
+                                <th><input type="checkbox" id="selectAllTeams" aria-label="Select all teams"></th>
                                 <th>Team Name</th>
                                 <th>Class</th>
                                 <th>Domain</th>
@@ -736,6 +737,7 @@
                         <tbody id="teamTableBody">
                             {% for t in teams %}
                             <tr data-team-id="{{ t.id }}" data-project="{{ t.project_title|default:'' }}">
+                                <td><input type="checkbox" class="team-select" value="{{ t.id }}" aria-label="Select {{ t.project_title|default:'team' }}"></td>
                                 <td>{{ t.project_title|default:"[Not Set]" }}</td>
                                 <td>{{ t.student_class }}</td>
                                 <td><span class="domain">{{ t.domain|default:"[Not Set]" }}</span></td>
@@ -783,6 +785,10 @@
                     </table>
                 </div>
 
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <button type="button" class="btn btn-outline-secondary" id="selectAllTeamsButton">Select All</button>
+                    <button type="button" class="btn btn-danger" id="deleteSelectedTeams"><i class="fas fa-trash me-1"></i>Delete Selected</button>
+                </div>
                 <button class="btn-confirm-final" id="confirmBtn" onclick="confirmAll()">
                     <i class="fas fa-save me-2"></i>Confirm All Actions
                 </button>
@@ -794,6 +800,27 @@
                 </div>
             {% endif %}
         </div>
+
+        <form method="post" id="bulkTeamDeleteForm" class="d-none">
+            {% csrf_token %}<input type="hidden" name="action" value="bulk_delete"><div id="bulkTeamIds"></div>
+        </form>
+        <script>
+        (function () {
+            const boxes = () => Array.from(document.querySelectorAll('.team-select'));
+            const all = document.getElementById('selectAllTeams');
+            function setAll(value) { boxes().forEach(box => box.checked = value); if (all) all.checked = value; }
+            if (all) all.addEventListener('change', () => setAll(all.checked));
+            document.getElementById('selectAllTeamsButton')?.addEventListener('click', () => setAll(true));
+            document.getElementById('deleteSelectedTeams')?.addEventListener('click', () => {
+                const selected = boxes().filter(box => box.checked);
+                if (!selected.length) { alert('Select at least one team.'); return; }
+                if (!confirm('Delete ' + selected.length + ' selected team(s), including their review files, remarks and mentor allocations? This cannot be undone.')) return;
+                const holder = document.getElementById('bulkTeamIds'); holder.innerHTML = '';
+                selected.forEach(box => { const input = document.createElement('input'); input.type = 'hidden'; input.name = 'selected_team_ids'; input.value = box.value; holder.appendChild(input); });
+                document.getElementById('bulkTeamDeleteForm').submit();
+            });
+        })();
+        </script>
 
         <div class="footer">
             © 2025 Project Portal. All Rights Reserved.
