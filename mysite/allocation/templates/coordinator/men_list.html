@@ -176,33 +176,45 @@
 <div class="container">
     <h2><i class="fas fa-user-friends"></i> Mentor List</h2>
 
+    {% if messages %}
+      {% for message in messages %}<div class="alert alert-{% if message.tags == 'error' %}danger{% else %}success{% endif %} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}
+    {% endif %}
+    <div class="table-card mb-4">
+      <h5 class="fw-bold mb-3">Add Mentor Manually</h5>
+      <form method="post" class="row g-3 align-items-end">
+        {% csrf_token %}<input type="hidden" name="action" value="add">
+        <div class="col-md-3"><label class="form-label">Mentor Name *</label><input class="form-control" name="name" required placeholder="Full name"></div>
+        <div class="col-md-2"><label class="form-label">Username (optional)</label><input class="form-control" name="username" placeholder="Auto-generated"></div>
+        <div class="col-md-2"><label class="form-label">Primary Domain</label><input class="form-control" name="primary_domain"></div>
+        <div class="col-md-2"><label class="form-label">Alternative Domains</label><input class="form-control" name="alternative_domains"></div>
+        <div class="col-md-1"><label class="form-label">Years</label><input class="form-control" type="number" min="0" name="experience" value="0"></div>
+        <div class="col-md-2"><button class="btn btn-success w-100"><i class="fas fa-plus me-1"></i>Add Mentor</button></div>
+      </form>
+      <div class="mt-3"><a class="btn btn-outline-primary btn-sm" href="{% url 'coordinator_mentor_upload_choice' %}"><i class="fas fa-file-upload me-1"></i>Upload Mentor List (CSV / Excel)</a></div>
+    </div>
     <div class="table-card">
+    <h5 class="fw-bold mb-3">Mentor Records ({{ mentors|length }})</h5>
     {% if mentors %}
         <table>
-            <thead>
-                <tr>
-                    <th>Username</th>
-                    <th>Name</th>
-                    <th>Primary Domain</th>
-                    <th>Alternative Domains</th>
-                    <th>Experience (Years)</th>
-                </tr>
-            </thead>
+            <thead><tr><th>Username</th><th>Name</th><th>Primary Domain</th><th>Alternative Domains</th><th>Experience (Years)</th><th>Action</th></tr></thead>
             <tbody>
                 {% for m in mentors %}
                     <tr>
-                        <td>{{ m.username }}</td>
-                        <td>{{ m.name }}</td>
-                        <td><span class="domain-badge">{{ m.primary_domain }}</span></td>
+                        <td>{{ m.username }}</td><td>{{ m.name }}</td>
+                        <td><span class="domain-badge">{{ m.primary_domain|default:"-" }}</span></td>
                         <td class="alt-domains">{{ m.alternative_domains|default:"-" }}</td>
                         <td class="experience">{{ m.experience }}</td>
+                        <td>
+                          <form method="post" onsubmit="return confirm('Delete mentor {{ m.name|escapejs }}? Their existing mentor allocations will also be cleared.');">
+                            {% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="username" value="{{ m.username }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete mentor"><i class="fas fa-trash-alt"></i></button>
+                          </form>
+                        </td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
-    {% else %}
-        <p class="text-center py-5 fw-bold text-muted">No mentors available.</p>
-    {% endif %}
+    {% else %}<p class="text-center py-5 fw-bold text-muted">No mentors available.</p>{% endif %}
     </div>
 </div>
 
