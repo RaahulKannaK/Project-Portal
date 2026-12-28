@@ -263,13 +263,24 @@ def mentor_dashboard(request):
     # ===============================
     # FETCH ALLOCATIONS & TEAM DETAILS
     # ===============================
-    allocations = AllocationResult.objects.filter(mentor_name=mentor_name)
+    allocations = AllocationResult.objects.filter(mentor_name=mentor_name).order_by("-id")
     team_details = []
+    seen_team_titles = set()
 
     # Define review stages mapping
     review_stages = ["zeroth", "first", "second", "third"]
 
     for alloc in allocations:
+        import re
+        import unicodedata
+        title_key = " ".join(re.sub(
+            r"[^\\w]+", " ",
+            unicodedata.normalize("NFKC", str(alloc.team_name or "")).casefold()
+        ).split())
+        if not title_key or title_key in seen_team_titles:
+            continue
+        seen_team_titles.add(title_key)
+
         team = Team.objects.filter(project_title__iexact=alloc.team_name).first()
         if not team:
             continue
@@ -3323,10 +3334,21 @@ def _mentor_review_hub(request, template_name):
     username = request.session.get("username")
     allocations = AllocationResult.objects.filter(
         mentor_name=mentor_name
-    ).order_by("team_name")
+    ).order_by("-id")
     allocated_teams = []
+    seen_team_titles = set()
     for allocation in allocations:
-        team = Team.objects.filter(project_title=allocation.team_name).first()
+        import re
+        import unicodedata
+        title_key = " ".join(re.sub(
+            r"[^\\w]+", " ",
+            unicodedata.normalize("NFKC", str(allocation.team_name or "")).casefold()
+        ).split())
+        if not title_key or title_key in seen_team_titles:
+            continue
+        seen_team_titles.add(title_key)
+
+        team = Team.objects.filter(project_title__iexact=allocation.team_name).first()
         members = [
             name.strip() for name in (team.member_names or "").split(",")
             if name.strip()
