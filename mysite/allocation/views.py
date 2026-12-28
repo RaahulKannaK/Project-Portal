@@ -8199,6 +8199,19 @@ def dynamic_csv_import(request, import_type):
     if team_mode not in ("new", "existing"):
         team_mode = "new" if import_type in ("student", "mentor", "hod", "team", "allocation") else ""
     session_key = "dynamic_csv_" + import_type + ("_" + team_mode if team_mode else "")
+    # Every visit from the New / Existing choice starts a genuinely fresh upload.
+    # This prevents a previously selected file or mapping from reappearing.
+    if request.method == "GET" and request.GET.get("fresh") == "1":
+        old_state = request.session.get(session_key, {})
+        old_job_id = old_state.get("job_id")
+        if old_job_id:
+            ImportJob.objects.filter(
+                pk=old_job_id,
+                created_by=str(request.session.get("coordinator_id")),
+                status="draft",
+            ).delete()
+        request.session.pop(session_key, None)
+        request.session.modified = True
     state = request.session.get(session_key, {})
     # A completed job belongs to the previous upload. Do not show its result as
     # soon as the coordinator selects this import type/mode again.
@@ -8241,11 +8254,7 @@ def dynamic_csv_import(request, import_type):
                     status="draft",
                 ).delete()
             request.session.pop(session_key, None)
-            if import_type == "team":
-                return redirect("coordinator_upload_choice")
-            if import_type == "allocation":
-                return redirect("coordinator_allocation_upload_choice")
-            return redirect("coordinator_dashboard")
+            return redirect(reverse("coordinator_upload_choice") + "?kind=" + import_type)
 
         if action == "upload":
             uploaded = request.FILES.get("file")
@@ -8646,17 +8655,24 @@ def dynamic_csv_import(request, import_type):
         "job_id": job_id,
         "job_info": job_info,
         "job_info_errors": job_info_errors,
-        "back_url": "coordinator_dashboard",
+        "back_url": "coordinator_upload_choice",
         "upload_mode": team_mode,
         "upload_mode_label": "New Data — add records only" if team_mode == "new" else "Existing Data — update matching records only",
     })
 
 
 def coordinator_upload_choice(request):
-    """Show the coordinator the New Data / Existing Data choice before team upload."""
+    """Show one New Data / Existing Data choice for the selected import type."""
     if not request.session.get("coordinator_id"):
         return redirect("login")
-    return render(request, "coordinator/upload_choice.html")
+    kind = request.GET.get("kind", "team").strip().lower()
+    labels = {"team": "Team Roster", "student": "Students", "mentor": "Mentors", "hod": "HODs", "allocation": "Mentor Allocation"}
+    if kind not in labels:
+        kind = "team"
+    return render(request, "coordinator/upload_choice.html", {
+        "upload_kind": kind,
+        "upload_title": labels[kind],
+    })
 
 
 
@@ -8664,7 +8680,7 @@ def coordinator_allocation_upload_choice(request):
     """Show New Data / Existing Data choices before importing mentor allocations."""
     if not request.session.get("coordinator_id"):
         return redirect("login")
-    return render(request, "coordinator/upload_choice.html", {"upload_kind": "allocation"})
+    return redirect(reverse("coordinator_upload_choice") + "?kind=allocation")
 
 
 def coordinator_master_upload_choice(request, import_type):
@@ -8674,10 +8690,7 @@ def coordinator_master_upload_choice(request, import_type):
     labels = {"student": "Students", "mentor": "Mentors", "hod": "HODs"}
     if import_type not in labels:
         return redirect("coordinator_dashboard")
-    return render(request, "coordinator/upload_choice.html", {
-        "upload_kind": import_type,
-        "upload_title": labels[import_type],
-    })
+    return redirect(reverse("coordinator_upload_choice") + "?kind=" + import_type)
 
 
 def coordinator_import_csv(request):
