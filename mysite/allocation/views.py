@@ -2893,22 +2893,10 @@ def save_allocations(request):
                 )
                 continue
 
-            # Confirm that every roster member exists before a mentor can be assigned.
-            if team_record:
-                member_ids = list(dict.fromkeys(
-                    _normalize_registration_id(item)
-                    for item in (team_record.members or "").split(",") if item.strip()
-                ))
-                saved_student_ids = set(
-                    Student.objects.filter(student_id__in=member_ids).values_list("student_id", flat=True)
-                )
-                missing_student_ids = [student_id for student_id in member_ids if student_id not in saved_student_ids]
-                if missing_student_ids:
-                    errors.append(
-                        f"Row {index}: student records missing for {', '.join(missing_student_ids[:8])}. "
-                        "Import students and complete the team roster before allocation."
-                    )
-                    continue
+            # The Team record is the source of truth for manual allocation.
+            # Do not query the Student table here: roster imports may already have
+            # stored member IDs in Team, and this extra lookup caused TiDB timeouts.
+            # Student completeness is validated during the student/team import flow.
 
             # Manual mentor assignment only needs a mentor; domain fields are optional.
             normalized_mentor = " ".join(mentor_value.split()).casefold()
