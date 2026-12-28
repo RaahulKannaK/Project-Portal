@@ -8102,7 +8102,9 @@ def _apply_dynamic_import_row(import_type, values):
 
         mode = mode or "new"
         existing_team_for_mode = Team.objects.filter(project_title__iexact=team_name).first()
-        current_allocation = AllocationResult.objects.filter(team_name=existing_team_for_mode.project_title).first() if existing_team_for_mode else None
+        current_allocation = AllocationResult.objects.filter(
+            team_name__iexact=existing_team_for_mode.project_title if existing_team_for_mode else team_name
+        ).first()
         if mode == "new" and current_allocation:
             raise ValueError("Team already has an allocation. Existing allocation was kept; choose Existing Data to update it.")
         if mode == "existing" and not current_allocation:
