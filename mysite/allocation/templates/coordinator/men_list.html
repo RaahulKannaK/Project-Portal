@@ -204,7 +204,20 @@
                         <td><span class="domain-badge">{{ m.primary_domain|default:"-" }}</span></td>
                         <td class="alt-domains">{{ m.alternative_domains|default:"-" }}</td>
                         <td class="experience">{{ m.experience }}</td>
-                        <td>
+                        <td class="d-flex justify-content-center gap-2">
+                          <details>
+                            <summary class="btn btn-sm btn-outline-primary" title="Edit mentor"><i class="fas fa-pen"></i></summary>
+                            <div class="position-absolute bg-white border rounded-3 shadow p-3 text-start" style="z-index:5;right:35px;min-width:280px">
+                              <form method="post">
+                                {% csrf_token %}<input type="hidden" name="action" value="update"><input type="hidden" name="username" value="{{ m.username }}">
+                                <label class="form-label small">Name</label><input class="form-control form-control-sm mb-2" name="name" value="{{ m.name }}" required>
+                                <label class="form-label small">Primary Domain</label><input class="form-control form-control-sm mb-2" name="primary_domain" value="{{ m.primary_domain }}">
+                                <label class="form-label small">Alternative Domains</label><input class="form-control form-control-sm mb-2" name="alternative_domains" value="{{ m.alternative_domains|default:'' }}">
+                                <label class="form-label small">Experience</label><input class="form-control form-control-sm mb-2" type="number" min="0" name="experience" value="{{ m.experience }}">
+                                <button class="btn btn-sm btn-primary">Save Changes</button>
+                              </form>
+                            </div>
+                          </details>
                           <form method="post" onsubmit="return confirm('Delete mentor {{ m.name|escapejs }}? Their existing mentor allocations will also be cleared.');">
                             {% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="username" value="{{ m.username }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete mentor"><i class="fas fa-trash-alt"></i></button>
