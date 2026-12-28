@@ -4438,7 +4438,19 @@ def mentor_list(request):
 
     if request.method == "POST":
         action = request.POST.get("action")
-        if action == "add":
+        if action == "bulk_delete":
+            selected_usernames = list(dict.fromkeys(request.POST.getlist("selected_usernames")))
+            if not selected_usernames:
+                messages.error(request, "Select at least one mentor to delete.")
+            else:
+                with transaction.atomic():
+                    selected_mentors = list(Mentor.objects.filter(username__in=selected_usernames))
+                    mentor_names = [mentor.name for mentor in selected_mentors]
+                    AllocationResult.objects.filter(mentor_name__in=mentor_names).delete()
+                    Mentor_Login.objects.filter(username__in=selected_usernames).delete()
+                    Mentor.objects.filter(username__in=selected_usernames).delete()
+                messages.success(request, f"Deleted {len(selected_mentors)} selected mentor(s). Related allocations were cleared.")
+        elif action == "add":
             name = request.POST.get("name", "").strip()
             username = request.POST.get("username", "").strip()
             if not name:
