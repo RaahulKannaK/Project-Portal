@@ -2854,13 +2854,21 @@ def save_allocations(request):
             value = unicodedata.normalize("NFKC", str(value or "")).casefold()
             # Treat hyphens, apostrophes, slashes and all other punctuation as
             # separators so harmless title-format differences still match.
-            return " ".join(re.sub(r"[^\\w]+", " ", value, flags=re.UNICODE).split())
+            return " ".join(re.sub(r"[^\w]+", " ", value, flags=re.UNICODE).split())
 
         team_title_lookup = {}
         for candidate in Team.objects.only("id", "project_title", "domain", "members"):
             candidate_key = _manual_team_title_key(candidate.project_title)
             if candidate_key:
                 team_title_lookup.setdefault(candidate_key, []).append(candidate)
+
+        # Build the saved-allocation lookup once too. A dictionary lookup is
+        # O(1) average and avoids one TiDB query for every edited row.
+        saved_allocation_lookup = {}
+        for saved in AllocationResult.objects.only("id", "team_name"):
+            saved_key = _manual_team_title_key(saved.team_name)
+            if saved_key:
+                saved_allocation_lookup.setdefault(saved_key, []).append(saved)
 
         for index, alloc in enumerate(allocations, start=1):
             team_value = (alloc.get("teamName") or "").strip()
@@ -2875,9 +2883,7 @@ def save_allocations(request):
             # still queried by the submitted title for legacy renamed teams.
             normalized_team = _manual_team_title_key(team_value)
             team_matches = team_title_lookup.get(normalized_team, [])[:2]
-            saved_matches = list(
-                AllocationResult.objects.filter(team_name__iexact=team_value)[:2]
-            )
+            saved_matches = saved_allocation_lookup.get(normalized_team, [])[:2]
 
             # Existing allocation rows are editable even if their original Team
             # record was renamed, duplicated, or removed after allocation.
