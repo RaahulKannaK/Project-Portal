@@ -139,6 +139,9 @@
             const statusText = document.getElementById("import-status");
             const errorBox = document.getElementById("import-errors");
             const retryButton = document.getElementById("import-retry");
+            const isAllocationPipeline = "{{ import_type|escapejs }}" === "allocation";
+            const progressUnit = isAllocationPipeline ? "projects checked" : "rows processed";
+            const completedUnit = isAllocationPipeline ? "allocations saved" : "imported";
             let running = false;
             async function processNextBatch() {
               if (running) return;
@@ -159,7 +162,7 @@
                 const percent = result.total ? Math.round(result.processed * 100 / result.total) : 100;
                 progressBar.style.width = percent + "%";
                 progressText.textContent = result.processed + " of " + result.total +
-                  " rows processed · " + result.imported + " imported · " + result.skipped + " skipped";
+                  " " + progressUnit + " · " + result.imported + " " + completedUnit + " · " + result.skipped + " skipped";
                 if (result.errors && result.errors.length) {
                   errorBox.textContent = result.errors.join(" | ");
                 }
