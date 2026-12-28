@@ -274,7 +274,7 @@ def mentor_dashboard(request):
         import re
         import unicodedata
         title_key = " ".join(re.sub(
-            r"[^\\w]+", " ",
+            r"[^\w]+", " ",
             unicodedata.normalize("NFKC", str(alloc.team_name or "")).casefold()
         ).split())
         if not title_key or title_key in seen_team_titles:
@@ -3341,7 +3341,7 @@ def _mentor_review_hub(request, template_name):
         import re
         import unicodedata
         title_key = " ".join(re.sub(
-            r"[^\\w]+", " ",
+            r"[^\w]+", " ",
             unicodedata.normalize("NFKC", str(allocation.team_name or "")).casefold()
         ).split())
         if not title_key or title_key in seen_team_titles:
