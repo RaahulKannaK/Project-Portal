@@ -709,8 +709,6 @@
                 <option value="student">Student</option>
                 <option value="mentor">Guide / Mentor</option>
                 <option value="hod">HOD</option>
-                <option value="team">Team Roster</option>
-                <option value="allocation">Mentor Allocation</option>
               </select>
             </div>
             <div class="col-md-6 d-flex align-items-end">
@@ -720,7 +718,7 @@
 
           <div id="importDetailsPlaceholder" class="text-center py-5 text-muted">
             <i class="fas fa-file-import fa-3x mb-3"></i>
-            <p class="mb-0">Choose Student, Guide / Mentor, HOD, Team Roster or Mentor Allocation to view its upload details.</p>
+            <p class="mb-0">Choose Students, Guide / Mentor or HOD to view its upload details.</p>
           </div>
 
           <div id="importDetailsStudent" class="import-details" style="display:none">
@@ -1334,9 +1332,7 @@
         student: 'Students',
         mentor: 'Mentors',
         hod: 'HODs',
-        team: 'Team Roster',
-        allocation: 'Mentor Allocation'
-      };
+       };
       const choiceUrl = "{% url 'coordinator_upload_choice' %}";
       if (type && labels[type]) {
         link.href = choiceUrl + "?kind=" + encodeURIComponent(type);
