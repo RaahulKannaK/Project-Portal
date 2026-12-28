@@ -2857,10 +2857,12 @@ def save_allocations(request):
             return " ".join(re.sub(r"[^\w]+", " ", value, flags=re.UNICODE).split())
 
         team_title_lookup = {}
+        team_title_candidates = []
         for candidate in Team.objects.only("id", "project_title", "domain", "members"):
             candidate_key = _manual_team_title_key(candidate.project_title)
             if candidate_key:
                 team_title_lookup.setdefault(candidate_key, []).append(candidate)
+                team_title_candidates.append((candidate_key, candidate))
 
         # Build the saved-allocation lookup once too. A dictionary lookup is
         # O(1) average and avoids one TiDB query for every edited row.
@@ -2885,8 +2887,22 @@ def save_allocations(request):
             team_matches = team_title_lookup.get(normalized_team, [])[:2]
             saved_matches = saved_allocation_lookup.get(normalized_team, [])[:2]
 
-            # Existing allocation rows are editable even if their original Team
-            # record was renamed, duplicated, or removed after allocation.
+            # If punctuation/spacing normalization was not enough, allow only a
+            # very close, unique title match. Candidate titles were loaded once.
+            if not team_matches and normalized_team:
+                from difflib import SequenceMatcher
+                close_matches = [
+                    (SequenceMatcher(None, normalized_team, candidate_key).ratio(), candidate)
+                    for candidate_key, candidate in team_title_candidates
+                ]
+                close_matches = sorted(close_matches, key=lambda item: item[0], reverse=True)
+                if close_matches and close_matches[0][0] >= 0.94 and (
+                    len(close_matches) == 1 or close_matches[0][0] > close_matches[1][0]
+                ):
+                    team_matches = [close_matches[0][1]]
+
+            # An existing allocation can still be edited if its Team row was
+            # removed or renamed. Only a brand-new allocation requires a Team.
             if saved_matches:
                 target_team_name = saved_matches[0].team_name
                 team_record = team_matches[0] if len(team_matches) == 1 else None
@@ -2895,20 +2911,14 @@ def save_allocations(request):
                 target_team_name = team_record.project_title
             elif not team_matches:
                 errors.append(
-                    f"Row {index}: team '{team_value}' has no matching Team or saved allocation record. "
-                    "Check the project title in the Team Roster."
+                    f"Row {index}: no Team record closely matches '{team_value}'. "
+                    "Restore/import this project in Team Roster before its first manual allocation."
                 )
                 continue
             else:
                 errors.append(
                     f"Row {index}: team '{team_value}' matches multiple Team records. "
                     "Resolve duplicate project titles before creating a new allocation."
-                )
-                continue
-
-            if not team_record:
-                errors.append(
-                    f"Row {index}: a matching Team record is required. Complete team formation before mentor allocation."
                 )
                 continue
 
