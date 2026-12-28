@@ -8130,8 +8130,12 @@ def _apply_dynamic_import_row(import_type, values):
                 raise ValueError("Student " + sid + " is not in the database. Existing Data only updates saved records.")
             if not member["name"]:
                 raise ValueError("New student " + sid + " has no name in the file.")
+            raw_cgpa = member.get("cgpa", "")
+            cgpa = float(raw_cgpa) if raw_cgpa else 0
+            if not 0 <= cgpa <= 10:
+                raise ValueError("CGPA for student " + sid + " must be between 0 and 10.")
             Student.objects.create(
-                student_id=sid, name=member["name"], cgpa=0,
+                student_id=sid, name=member["name"], cgpa=cgpa,
                 clas=member["clas"],
             )
             Stu_Login.objects.get_or_create(username=sid, defaults={"password": sid})
@@ -8307,12 +8311,13 @@ def dynamic_csv_import(request, import_type):
         },
         "allocation": {
             "label": "Mentor allocations",
-            "fields": ["team_name", "student_id", "student_name", "student_class", "team_domain", "mentor", "mentor_username", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"],
+            "fields": ["team_name", "student_id", "student_name", "student_cgpa", "student_class", "team_domain", "mentor", "mentor_username", "mentor_domain", "alt_domains", "experience", "similarity_score", "reason"],
             "required": ["team_name", "mentor"],
             "aliases": {
                 "team_name": ["team", "team name", "project", "project name", "project title", "project title/name", "project topic", "title"],
                 "student_id": ["registration number", "register number", "register no", "reg no", "regno", "roll number", "roll no", "student id", "student_id"],
                 "student_name": ["student name", "member name", "name", "full name"],
+                "student_cgpa": ["cgpa", "gpa", "grade point", "grade point average"],
                 "student_class": ["class", "section", "department", "branch", "student class"],
                 "team_domain": ["team domain", "project domain", "domain"],
                 "mentor": ["mentor", "mentor name", "staff", "staff name", "faculty", "faculty name", "allocated mentor", "assigned mentor", "allotted mentor", "mentor allotted", "allocated faculty", "assigned faculty", "guide", "guide name", "project guide"],
@@ -8693,6 +8698,8 @@ def dynamic_csv_import(request, import_type):
                                     "student_id": student_id, "name": student_name,
                                     "clas": str(source.get(mapping.get("student_class", ""), "") or "").strip()
                                         if mapping.get("student_class") else "",
+                                    "cgpa": str(source.get(mapping.get("student_cgpa", ""), "") or "").strip()
+                                        if mapping.get("student_cgpa") else "",
                                 })
                         if not grouped_allocations:
                             error = "No project/team rows found. Map Project Title or Team Name and Assigned Mentor."
