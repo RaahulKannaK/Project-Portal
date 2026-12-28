@@ -101,7 +101,7 @@
       <h5>{% if import_type == "allocation" %}Checking students, teams and mentors{% else %}Import in progress{% endif %}</h5>
       {% if job_info %}
         {% if job_info.status == "completed" %}
-          <div class="alert alert-success"><strong>Import completed.</strong> {{ job_info.imported }} records imported and {{ job_info.skipped }} skipped out of {{ job_info.total_rows }} rows.</div>
+          <div class="alert alert-success"><strong>{% if import_type == "allocation" %}Mentor allocation checks completed.{% else %}Import completed.{% endif %}</strong> {{ job_info.imported }} {% if import_type == "allocation" %}project allocations saved{% else %}records imported{% endif %} and {{ job_info.skipped }} skipped out of {{ job_info.total_rows }} {% if import_type == "allocation" %}projects{% else %}rows{% endif %}.</div>
           {% if job_info_errors %}
             <details class="issue-details">
               <summary>
