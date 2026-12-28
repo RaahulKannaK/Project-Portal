@@ -2604,7 +2604,7 @@ def allocate_view(request):
 
     # A successful manual save redirects here in saved mode. Read the database
     # as the source of truth instead of running the ML allocator again.
-    if request.GET.get("saved") == "1":
+    if request.GET.get("saved") == "1" or request.GET.get("run") != "1":
         teams_qs = list(Team.objects.all())
         teams_data = [{
             "id": team.id,
