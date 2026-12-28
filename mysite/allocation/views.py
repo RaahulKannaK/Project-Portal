@@ -4468,6 +4468,23 @@ def mentor_list(request):
                         messages.success(request, f"Mentor {name} added successfully. Username and default password: {username}.")
                 except (ValueError, TypeError) as exc:
                     messages.error(request, str(exc) or "Enter a valid experience value.")
+        elif action == "update":
+            username = request.POST.get("username", "").strip()
+            mentor = get_object_or_404(Mentor, username=username)
+            name = request.POST.get("name", "").strip()
+            duplicate = _find_mentor_by_normalized_name(name)
+            if not name:
+                messages.error(request, "Mentor name is required.")
+            elif duplicate and duplicate.username != username:
+                messages.error(request, f"This name matches {duplicate.name} ({duplicate.username}).")
+            else:
+                mentor.name = name
+                mentor.primary_domain = request.POST.get("primary_domain", "").strip()
+                mentor.alternative_domains = request.POST.get("alternative_domains", "").strip() or None
+                mentor.experience = max(0, int(float(request.POST.get("experience", "0") or "0")))
+                mentor.save()
+                Mentor_Login.objects.filter(username=username).update(name=name)
+                messages.success(request, f"{name} updated successfully.")
         elif action == "delete":
             username = request.POST.get("username", "").strip()
             mentor = get_object_or_404(Mentor, username=username)
@@ -7861,12 +7878,9 @@ def _apply_dynamic_import_row(import_type, values):
         username = (values.get("username") or "").strip()
         existing_mentor = Mentor.objects.filter(username=username).first() if username else None
         if mode == "existing" and not username:
-            matches = list(Mentor.objects.filter(name__iexact=mentor_name)[:2])
-            if len(matches) == 1:
-                existing_mentor = matches[0]
+            existing_mentor = _find_mentor_by_normalized_name(mentor_name)
+            if existing_mentor:
                 username = existing_mentor.username
-            elif len(matches) > 1:
-                raise ValueError("More than one mentor has this name. Map the staff ID / username to identify the correct account.")
         if mode == "new" and existing_mentor:
             raise ValueError("Mentor already exists. Choose Existing Data to update this mentor.")
         if mode == "existing" and not existing_mentor:
