@@ -8213,6 +8213,28 @@ def dynamic_csv_import(request, import_type):
         request.session.pop(session_key, None)
         request.session.modified = True
     state = request.session.get(session_key, {})
+    # Existing Data resumes the last staged file for this import type. If the
+    # coordinator uploaded a file under New Data and then realised it was an
+    # update file, carry that same staged upload into Existing Data instead of
+    # forcing another file selection. A previously staged Existing Data job
+    # always takes priority and is never replaced.
+    if request.method == "GET" and team_mode == "existing" and not state:
+        new_session_key = "dynamic_csv_" + import_type + "_new"
+        new_state = request.session.get(new_session_key, {})
+        new_job_id = new_state.get("job_id")
+        if new_job_id and new_state.get("step") in ("map", "preview"):
+            resumable_job = ImportJob.objects.filter(
+                pk=new_job_id,
+                created_by=str(request.session.get("coordinator_id")),
+                status="draft",
+            ).first()
+            if resumable_job:
+                resumable_job.import_type = import_type + "_existing"
+                resumable_job.save(update_fields=["import_type", "updated_at"])
+                state = dict(new_state)
+                request.session[session_key] = state
+                request.session.pop(new_session_key, None)
+                request.session.modified = True
     # A completed job belongs to the previous upload. Do not show its result as
     # soon as the coordinator selects this import type/mode again.
     if request.method == "GET" and state.get("job_id") and state.get("step") == "processing":
