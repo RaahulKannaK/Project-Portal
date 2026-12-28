@@ -37,7 +37,7 @@ body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink
 <h2 class="fw-bold mb-2">{% if upload_kind == "allocation" %}Mentor Allocation Upload{% elif upload_kind == "student" %}Student Import{% elif upload_kind == "mentor" %}Mentor Import{% elif upload_kind == "hod" %}HOD Import{% else %}Team Roster Upload{% endif %}</h2>
 <p class="mb-0">{% if upload_kind == "allocation" %}Connect existing mentors to project teams already saved in the portal.{% elif upload_kind == "student" %}Choose whether this file contains new student accounts or updates to existing students.{% elif upload_kind == "mentor" %}Choose whether this file contains new mentor accounts or updates to existing mentors.{% elif upload_kind == "hod" %}Choose whether this file contains new HOD accounts or updates to existing HODs.{% else %}Create or update project teams and their complete member lists.{% endif %}</p>
 </div>
-<a href="{% url 'coordinator_dashboard' %}" class="btn btn-back">← Back to dashboard</a>
+<a href="{% url 'coordinator_dashboard' %}?section=importCsv" class="btn btn-back">← Back to dashboard</a>
 </div>
 </section>
 
