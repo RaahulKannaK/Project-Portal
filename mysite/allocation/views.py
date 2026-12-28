@@ -8389,8 +8389,10 @@ def dynamic_csv_import(request, import_type):
                 has_identity = not identity_options or any(mapping.get(field) for field in identity_options)
                 if missing:
                     error = "Please map these required fields: " + ", ".join(missing)
+                elif import_type == "student" and team_mode == "new" and (not mapping.get("student_id") or not mapping.get("name")):
+                    error = "New Data requires both Registration / Roll Number and Student Name. Existing records will not be updated in New Data mode."
                 elif not has_identity:
-                    error = "For student imports, map at least Registration Number / Roll Number or Student Name. CGPA and Class are optional."
+                    error = "Map the existing record identifier: Registration / Roll Number or Student Name for students."
                 else:
                     # A source column may intentionally feed multiple destination
                     # fields, e.g. registration number as both username and password.
