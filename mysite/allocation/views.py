@@ -5209,10 +5209,32 @@ from .models import Team, ProjectFile, ZerothReviewRemark, ProjectRemarks
 
 
 # Dynamic review uploads shared by all student review stages.
-def _dynamic_student_review_upload(request, team_title, stage_slug, review_type):
+def _dynamic_student_review_upload(request, team_title, stage_slug, review_type, team=None):
     stage = ReviewStage.objects.filter(slug=stage_slug, is_active=True).first()
-    requirements = list(ReviewDocumentRequirement.objects.filter(stage=stage, is_active=True).order_by("order", "id")) if stage else []
-    existing = {item.file_type: item for item in ProjectFile.objects.filter(team_name=team_title, review_type=review_type)}
+    requirements = list(ReviewDocumentRequirement.objects.filter(
+        stage=stage, is_active=True
+    ).order_by("order", "id")) if stage else []
+    existing = {
+        item.file_type: item
+        for item in ProjectFile.objects.filter(team_name=team_title, review_type=review_type)
+    }
+
+    # Re-upload permission is tied to the review stage named in the mentor's
+    # existing modification_reason field. A request for one stage must not
+    # unlock uploads in the other three stages.
+    stage_markers = {
+        "zeroth-review": "[REUPLOAD REQUESTED",
+        "first-review": "[FIRST REVIEW REUPLOAD REQUESTED",
+        "second-review": "[SECOND REVIEW REUPLOAD REQUESTED",
+        "third-review": "[THIRD REVIEW REUPLOAD REQUESTED",
+    }
+    reason = str(getattr(team, "modification_reason", "") or "")
+    marker = stage_markers.get(stage_slug, "")
+    reupload_allowed = bool(
+        team and team.needs_update_problem and marker
+        and reason.upper().startswith(marker.upper())
+    )
+
     if request.method == "POST":
         if not requirements:
             return JsonResponse({"status": "error", "message": "No active document requirements are configured for this review."}, status=400)
@@ -5224,6 +5246,11 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type)
         for requirement in requirements:
             file_obj = request.FILES.get("document_" + requirement.key)
             if not file_obj:
+                continue
+            if requirement.key in existing and not reupload_allowed:
+                errors.append(
+                    f"{requirement.name} is already uploaded. Your mentor must request a re-upload before it can be replaced."
+                )
                 continue
             extension = file_obj.name.rsplit(".", 1)[-1].lower() if "." in file_obj.name else ""
             allowed = [v.strip().lower().lstrip(".") for v in requirement.allowed_extensions.split(",") if v.strip()]
@@ -5250,10 +5277,50 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type)
             return JsonResponse({"status": "error", "message": " ".join(errors), "files": uploaded}, status=400)
         if not uploaded:
             return JsonResponse({"status": "error", "message": "Choose at least one document to upload."}, status=400)
+
+        # One mentor request unlocks one batch upload. The student can select
+        # every requested replacement in the same submission.
+        if reupload_allowed and team:
+            team.needs_update_problem = False
+            team.status = "pending"
+            team.modification_reason = ""
+            team.reupload_allowed = False
+            team.reupload_reason = ""
+            team.save(update_fields=[
+                "needs_update_problem", "status", "modification_reason",
+                "reupload_allowed", "reupload_reason",
+            ])
         return JsonResponse({"status": "success", "message": "Review documents uploaded successfully.", "files": uploaded})
-    return [{"name": req.name, "key": req.key, "required": req.is_required,
-        "allowed_extensions": req.allowed_extensions,
-        "uploaded_url": getattr(existing.get(req.key), "cloudinary_url", "")} for req in requirements]
+
+    documents = []
+    for req in requirements:
+        current_file = existing.get(req.key)
+        remarks = []
+        for item in ReviewDocumentRemark.objects.filter(
+            team_name=team_title, review_stage=review_type, document_key=req.key
+        ).order_by("id"):
+            try:
+                coordinates = json.loads(item.coordinates or "{}")
+            except (TypeError, ValueError):
+                coordinates = {}
+            remarks.append({
+                "heading": item.heading,
+                "remark": item.remark,
+                "color": item.color,
+                "coordinates": coordinates,
+                "created_at": item.created_at,
+                "mentor_name": item.mentor_name,
+            })
+        documents.append({
+            "name": req.name,
+            "key": req.key,
+            "required": req.is_required,
+            "allowed_extensions": req.allowed_extensions,
+            "uploaded_url": getattr(current_file, "cloudinary_url", ""),
+            "upload_allowed": not current_file or reupload_allowed,
+            "remarks": remarks,
+        })
+    return documents
 
 def zero_ma1(request):
     # ---------------------------
@@ -5278,7 +5345,7 @@ def zero_ma1(request):
         })
 
     team_title = team.project_title
-    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "zeroth-review", "zero")
+    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "zeroth-review", "zero", team=team)
     if isinstance(dynamic_review_documents, JsonResponse):
         return dynamic_review_documents
 
@@ -5451,7 +5518,7 @@ def one_ma1(request):
         })
 
     team_title = team.project_title
-    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "first-review", "one")
+    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "first-review", "one", team=team)
     if isinstance(dynamic_review_documents, JsonResponse):
         return dynamic_review_documents
 
@@ -5588,7 +5655,7 @@ def two_ma1(request):
         })
 
     team_title = team.project_title
-    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "second-review", "two")
+    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "second-review", "two", team=team)
     if isinstance(dynamic_review_documents, JsonResponse):
         return dynamic_review_documents
 
@@ -5725,7 +5792,7 @@ def three_ma1(request):
         })
 
     team_title = team.project_title
-    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "third-review", "three")
+    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "third-review", "three", team=team)
     if isinstance(dynamic_review_documents, JsonResponse):
         return dynamic_review_documents
 
