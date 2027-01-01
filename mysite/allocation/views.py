@@ -7565,12 +7565,9 @@ def request_reupload(request):
             
             # 🔥 DELETE ALL zeroth review related data for this team (no schema changes)
             
-            # 1. Delete ProjectFile records (uploaded files)
-            files_deleted, _ = ProjectFile.objects.filter(
-                team_name=team_name, 
-                review_type="zero"
-            ).delete()
-            print(f"🔥 Deleted {files_deleted} ProjectFile records for {team_name}")
+            # Preserve the submitted document so the student can still view it.
+            # The stage-specific upload gate below permits replacement only now.
+            files_deleted = 0
             
             # 2. Delete all zeroth review remarks/highlights
             remarks_deleted, _ = ZerothReviewRemark.objects.filter(
