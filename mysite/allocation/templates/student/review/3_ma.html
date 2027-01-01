@@ -1305,10 +1305,15 @@ body {
       </h5>
 
       <div class="file-tabs">
-        <button class="file-tab active" onclick="switchFile('ppt')" id="tab-ppt" {% if not uploaded_files.ppt %}disabled{% endif %}>
-          <i class="fas fa-file-powerpoint me-2"></i> PPT
-          <span class="remarks-count" id="count-ppt">{{ remarks_by_type.ppt|length }}</span>
-        </button>
+        {% for document in dynamic_review_documents %}
+          <button class="file-tab{% if forloop.first %} active{% endif %}" onclick="switchFile('{{ document.key|escapejs }}')" id="tab-{{ document.key }}"
+                  {% if not document.uploaded_url %}disabled{% endif %}>
+            <i class="fas fa-file-alt me-2"></i> {{ document.name }}
+            <span class="remarks-count" id="count-{{ document.key }}">{{ document.remarks|length }}</span>
+          </button>
+        {% empty %}
+          <span class="text-muted">No review documents configured.</span>
+        {% endfor %}
       </div>
 
       <div class="version-toggle">
@@ -1359,39 +1364,41 @@ body {
 <script>
 // ─── DATA FROM DJANGO ───
 const fileUrls = {
-  ppt: "{{ uploaded_files.ppt|default:'' }}"
+  {% for document in dynamic_review_documents %}
+    "{{ document.key|escapejs }}": "{{ document.uploaded_url|default:''|escapejs }}",
+  {% endfor %}
 };
-
-const highlightedPdfs = {
-  ppt: {% if highlighted_pdfs.ppt %}"{{ highlighted_pdfs.ppt.url }}"{% else %}null{% endif %}
+const documentNames = {
+  {% for document in dynamic_review_documents %}
+    "{{ document.key|escapejs }}": "{{ document.name|escapejs }}",
+  {% endfor %}
 };
-
-const mentorInfoData = {
-  ppt: {% if highlighted_pdfs.ppt %}{ name: "{{ highlighted_pdfs.ppt.mentor_name }}", date: "{{ highlighted_pdfs.ppt.updated_at|default:'' }}" }{% else %}null{% endif %}
-};
-
+const highlightedPdfs = {};
+const mentorInfoData = {};
 const remarksByType = {
-  ppt: [
-    {% for r in remarks_by_type.ppt %}
-    {
-      heading: "{{ r.heading|escapejs }}",
-      remark: "{{ r.remark|escapejs }}",
-      color: "{{ r.color|default:'#333da4'|escapejs }}",
-      coordinates: {{ r.coordinates|default:"{}"|safe }},
-      created_at: "{{ r.created_at|default:''|escapejs }}",
-      mentor_name: "{{ r.mentor_name|default:''|escapejs }}"
-    }{% if not forloop.last %},{% endif %}
-    {% endfor %}
-  ]
+  {% for document in dynamic_review_documents %}
+    "{{ document.key|escapejs }}": [
+      {% for r in document.remarks %}
+      {
+        heading: "{{ r.heading|escapejs }}",
+        remark: "{{ r.remark|escapejs }}",
+        color: "{{ r.color|default:'#ffe066'|escapejs }}",
+        coordinates: {{ r.coordinates|default:"{}"|safe }},
+        created_at: "{{ r.created_at|default:''|escapejs }}",
+        mentor_name: "{{ r.mentor_name|default:''|escapejs }}"
+      }{% if not forloop.last %},{% endif %}
+      {% endfor %}
+    ],
+  {% endfor %}
 };
 
-const reuploadAllowed = {% if team.needs_update_problem %}true{% else %}false{% endif %};
+const reuploadAllowed = {% if reupload_allowed %}true{% else %}false{% endif %};
 
 const selectedFiles = {
   ppt: null
 };
 
-let currentFileType = 'ppt';
+let currentFileType = Object.keys(fileUrls).find(key => fileUrls[key]) || Object.keys(fileUrls)[0] || '';
 let currentVersion = 'original';
 let pdfDoc = null;
 let scale = 1.5;
@@ -1424,7 +1431,8 @@ function showRemarks(){
     document.getElementById('highlightedBadge').style.display = 'inline-flex';
   }
   
-  if(fileUrls.ppt) switchFile('ppt');
+  const firstAvailableFile = Object.keys(fileUrls).find(key => fileUrls[key]);
+  if(firstAvailableFile) switchFile(firstAvailableFile);
 }
 
 // ─── FILE HANDLING ───
@@ -1561,7 +1569,7 @@ function switchFile(fileType) {
   document.querySelectorAll('.file-tab').forEach(tab => tab.classList.remove('active'));
   document.getElementById('tab-' + fileType).classList.add('active');
   
-  remarksTitle.textContent = 'Remarks for PPT Presentation';
+  remarksTitle.textContent = 'Remarks for ' + (documentNames[fileType] || fileType);
   
   loadRemarks(fileType);
   loadViewer();
@@ -1655,29 +1663,30 @@ async function rerenderPDF() {
 
 // ─── LOAD PDF VIEWER ───
 async function loadViewer() {
-  let url;
-  
-  if(currentVersion === 'highlighted' && highlightedPdfs[currentFileType]) {
-    url = highlightedPdfs[currentFileType];
-  } else {
-    url = fileUrls[currentFileType];
-  }
-  
+  const url = currentVersion === 'highlighted' && highlightedPdfs[currentFileType]
+    ? highlightedPdfs[currentFileType]
+    : fileUrls[currentFileType];
+
   if(!url) {
     pdfViewer.innerHTML = '<div class="no-file-message"><i class="fas fa-exclamation-circle"></i> No file uploaded for this category</div>';
     return;
   }
-  
-  // PPT files - show download/view option
-  pdfViewer.innerHTML = `
-    <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%;">
-      <i class="fas fa-file-powerpoint" style="font-size:64px; color:var(--primary); margin-bottom:20px;"></i>
-      <p style="margin-bottom:20px; color:#6b7280;">PPT files cannot be previewed directly in browser</p>
-      <a href="${url}" target="_blank" class="btn-primary-custom" style="text-decoration:none;">
-        <i class="fas fa-download me-2"></i> Download / View PPT
-      </a>
-    </div>
-  `;
+
+  const cleanUrl = url.toLowerCase().split('?')[0];
+  const isPdf = cleanUrl.endsWith('.pdf');
+  const label = documentNames[currentFileType] || 'Review document';
+  if (isPdf) {
+    pdfViewer.innerHTML = `<iframe src="${url}" title="${escapeHtml(label)}" style="width:100%;height:100%;min-height:620px;border:0;border-radius:10px;"></iframe>`;
+  } else {
+    pdfViewer.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;min-height:420px;">
+        <i class="fas fa-file-alt" style="font-size:64px;color:var(--primary);margin-bottom:20px;"></i>
+        <p style="margin-bottom:20px;color:#6b7280;">Preview is not available for this file type.</p>
+        <a href="${url}" target="_blank" rel="noopener" class="btn-primary-custom" style="text-decoration:none;">
+          <i class="fas fa-external-link-alt me-2"></i> Open ${escapeHtml(label)}
+        </a>
+      </div>`;
+  }
 }
 
 // ─── PAGE NAVIGATION ───
