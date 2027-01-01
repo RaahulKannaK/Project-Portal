@@ -1935,15 +1935,12 @@ async function rerenderPDF() {
 
 // ─── LOAD PDF VIEWER ───
 async function loadViewer() {
-  // Prefer the actual annotated PDF saved by the original mentor workflow.
-  // If no flattened PDF exists, render the original and overlay saved coordinates.
-  const originalUrl = fileUrls[currentFileType] || '';
-  const savedHighlightedUrl = highlightedPdfs[currentFileType] || '';
-  const usingSavedHighlightedPdf = currentVersion === 'highlighted' && !!savedHighlightedUrl;
-  const url = usingSavedHighlightedPdf ? savedHighlightedUrl : originalUrl;
-  const directHighlightedUrl = currentVersion === 'highlighted'
-    ? (highlightedDirectPdfs[currentFileType] || '')
-    : '';
+  // Always render the original uploaded PDF through the same-origin preview.
+  // The mentor's saved normalized coordinates are then painted over the PDF
+  // by drawHighlights(). This avoids depending on a second flattened Cloudinary
+  // PDF (which can fail to load) and keeps the coloured words visible inline.
+  const url = fileUrls[currentFileType] || '';
+  const usingSavedHighlightedPdf = false;
 
   if (!url) {
     pdfViewer.innerHTML = '<div class="no-file-message"><i class="fas fa-exclamation-circle"></i> No document is available for this category.</div>';
@@ -2017,7 +2014,7 @@ async function loadViewer() {
       await renderPage(pageNumber, pagesContainer);
     }
 
-    if (currentVersion === 'highlighted' && !usingSavedHighlightedPdf) {
+    if (currentVersion === 'highlighted') {
       drawHighlights();
     }
   } catch (error) {
