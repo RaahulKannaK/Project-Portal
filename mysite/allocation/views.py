@@ -5041,6 +5041,50 @@ def upload_to_cloudinary3(file_obj, file_type, folder_name):
 # -----------------------------
 from .models import Team, ProjectFile, ZerothReviewRemark, ProjectRemarks
 
+
+# Dynamic review uploads shared by all student review stages.
+def _dynamic_student_review_upload(request, team_title, stage_slug, review_type):
+    stage = ReviewStage.objects.filter(slug=stage_slug, is_active=True).first()
+    requirements = list(ReviewDocumentRequirement.objects.filter(stage=stage, is_active=True).order_by("order", "id")) if stage else []
+    existing = {item.file_type: item for item in ProjectFile.objects.filter(team_name=team_title, review_type=review_type)}
+    if request.method == "POST":
+        if not requirements:
+            return JsonResponse({"status": "error", "message": "No active document requirements are configured for this review."}, status=400)
+        uploaded, errors = {}, []
+        for requirement in requirements:
+            file_obj = request.FILES.get("document_" + requirement.key)
+            if not file_obj:
+                continue
+            extension = file_obj.name.rsplit(".", 1)[-1].lower() if "." in file_obj.name else ""
+            allowed = [v.strip().lower().lstrip(".") for v in requirement.allowed_extensions.split(",") if v.strip()]
+            if allowed and extension not in allowed:
+                errors.append(f"{requirement.name}: unsupported .{extension or 'unknown'} file.")
+                continue
+            if file_obj.size > 20 * 1024 * 1024:
+                errors.append(f"{requirement.name}: file exceeds 20 MB.")
+                continue
+            try:
+                result = cloudinary.uploader.upload(file_obj, resource_type="auto",
+                    folder=f"project_portal/Upload_docs/{stage.slug}/{team_title[:80]}",
+                    public_id=f"{requirement.key[:20]}_{review_type}_{team_title[:80]}",
+                    overwrite=True, unique_filename=False, access_mode="public")
+                url = result.get("secure_url")
+                if not url:
+                    raise ValueError("Cloudinary did not return a secure URL.")
+                ProjectFile.objects.update_or_create(team_name=team_title, review_type=review_type,
+                    file_type=requirement.key[:20], defaults={"cloudinary_url": url})
+                uploaded[requirement.key] = url
+            except Exception as exc:
+                errors.append(f"{requirement.name}: upload failed ({str(exc)[:160]}).")
+        if errors:
+            return JsonResponse({"status": "error", "message": " ".join(errors), "files": uploaded}, status=400)
+        if not uploaded:
+            return JsonResponse({"status": "error", "message": "Choose at least one document to upload."}, status=400)
+        return JsonResponse({"status": "success", "message": "Review documents uploaded successfully.", "files": uploaded})
+    return [{"name": req.name, "key": req.key, "required": req.is_required,
+        "allowed_extensions": req.allowed_extensions,
+        "uploaded_url": getattr(existing.get(req.key), "cloudinary_url", "")} for req in requirements]
+
 def zero_ma1(request):
     # ---------------------------
     # 1️⃣ Get Student Session
@@ -5064,6 +5108,10 @@ def zero_ma1(request):
         })
 
     team_title = team.project_title
+    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "zeroth-review", "zero")
+    if isinstance(dynamic_review_documents, JsonResponse):
+        return dynamic_review_documents
+
     folder_name = team_title.replace(" ", "_")
     print("DEBUG: Found team →", team_title)
 
@@ -5203,6 +5251,7 @@ def zero_ma1(request):
         "team_name": team_title,
         "team": team,  # 🔥 Pass full team object for reupload checks
         "uploaded_files": uploaded_files,
+        "dynamic_review_documents": dynamic_review_documents,
         "remarks_by_type": remarks_by_type,
         "highlighted_pdfs": highlighted_pdfs,
     })
@@ -5232,6 +5281,10 @@ def one_ma1(request):
         })
 
     team_title = team.project_title
+    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "first-review", "one")
+    if isinstance(dynamic_review_documents, JsonResponse):
+        return dynamic_review_documents
+
     folder_name = team_title.replace(" ", "_")
     print("DEBUG: Found team →", team_title)
 
@@ -5337,6 +5390,7 @@ def one_ma1(request):
         "username": username,
         "team_name": team_title,
         "uploaded_files": uploaded_files,
+        "dynamic_review_documents": dynamic_review_documents,
         "remarks_by_type": remarks_by_type,
         "highlighted_pdfs": highlighted_pdfs,
     })
@@ -5364,6 +5418,10 @@ def two_ma1(request):
         })
 
     team_title = team.project_title
+    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "second-review", "two")
+    if isinstance(dynamic_review_documents, JsonResponse):
+        return dynamic_review_documents
+
     folder_name = team_title.replace(" ", "_")
     print("DEBUG: Found team →", team_title)
 
@@ -5469,6 +5527,7 @@ def two_ma1(request):
         "username": username,
         "team_name": team_title,
         "uploaded_files": uploaded_files,
+        "dynamic_review_documents": dynamic_review_documents,
         "remarks_by_type": remarks_by_type,
         "highlighted_pdfs": highlighted_pdfs,
     })
@@ -5496,6 +5555,10 @@ def three_ma1(request):
         })
 
     team_title = team.project_title
+    dynamic_review_documents = _dynamic_student_review_upload(request, team_title, "third-review", "three")
+    if isinstance(dynamic_review_documents, JsonResponse):
+        return dynamic_review_documents
+
     folder_name = team_title.replace(" ", "_")
     print("DEBUG: Found team →", team_title)
 
@@ -5601,6 +5664,7 @@ def three_ma1(request):
         "username": username,
         "team_name": team_title,
         "uploaded_files": uploaded_files,
+        "dynamic_review_documents": dynamic_review_documents,
         "remarks_by_type": remarks_by_type,
         "highlighted_pdfs": highlighted_pdfs,
     })
