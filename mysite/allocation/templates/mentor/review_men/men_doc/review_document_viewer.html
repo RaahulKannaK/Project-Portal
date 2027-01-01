@@ -1348,7 +1348,8 @@ async function confirmReupload() {
     btn.innerHTML = '<span class="loading-spinner me-2"></span>Sending...';
     
     try {
-        const response = await fetch("{% url 'request_reupload' %}", {
+        const reuploadEndpoint = "{% if review_stage_code == 'one' %}{% url 'request_reupload_first' %}{% elif review_stage_code == 'two' %}{% url 'request_reupload_second' %}{% elif review_stage_code == 'three' %}{% url 'request_reupload_third' %}{% else %}{% url 'request_reupload' %}{% endif %}";
+        const response = await fetch(reuploadEndpoint, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
