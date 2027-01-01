@@ -477,6 +477,7 @@
       <nav class="sidebar-nav">
         <a class="nav-item active" id="overview-btn" onclick="showSection('overview', this)"><i class="fas fa-home"></i> Overview</a>
         <a class="nav-item" id="announce-btn" onclick="showSection('announce', this)"><i class="fas fa-bullhorn"></i> Announcements</a>
+        <a class="nav-item" id="reviews-btn" onclick="showSection('reviews', this)"><i class="fas fa-clipboard-check"></i> Reviews</a>
         <a class="nav-item" id="importCsv-btn" onclick="showSection('importCsv', this)"><i class="fas fa-file-import"></i> Import CSV</a>
         <a class="nav-item" id="settings-btn" onclick="showSection('settings', this)"><i class="fas fa-cog"></i> Settings</a>
       </nav>
@@ -1229,6 +1230,41 @@
         </div>
         <div class="footer">
           © 2025 Project Portal. All Rights Reserved.
+        </div>
+      </div>
+
+      <div id="reviews" class="section">
+        <div class="form-section">
+          <h4 class="mb-2"><i class="fas fa-clipboard-check me-2"></i>Review Configuration</h4>
+          <p class="text-muted">Create review stages and manage document requirements. Disabling a requirement does not delete previously uploaded files.</p>
+          <div class="card p-3 mb-4">
+            <h5>Create Review Stage</h5>
+            <form method="post" class="row g-2">{% csrf_token %}
+              <input type="hidden" name="action" value="save_review_stage">
+              <div class="col-md-5"><label class="form-label">Stage name</label><input class="form-control" name="stage_name" placeholder="e.g. First Review" required></div>
+              <div class="col-md-4"><label class="form-label">Unique key</label><input class="form-control" name="stage_slug" placeholder="e.g. first-review" pattern="[a-z0-9-]+" required></div>
+              <div class="col-md-3 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit">Save Stage</button></div>
+            </form>
+          </div>
+          {% for stage in review_stages %}
+          <div class="card p-3 mb-3">
+            <h5>{{ stage.name }} <small class="text-muted">({{ stage.slug }})</small></h5>
+            <div class="table-responsive"><table class="table table-sm align-middle">
+              <thead><tr><th>Document</th><th>Key</th><th>Required</th><th>Extensions</th><th>Status</th><th></th></tr></thead><tbody>
+              {% for requirement in stage.document_requirements.all %}
+              <tr><td>{{ requirement.name }}</td><td>{{ requirement.key }}</td><td>{{ requirement.is_required|yesno:"Yes,No" }}</td><td>{{ requirement.allowed_extensions }}</td><td>{% if requirement.is_active %}Active{% else %}Disabled{% endif %}</td><td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_review_document"><input type="hidden" name="requirement_id" value="{{ requirement.id }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% if requirement.is_active %}Disable{% else %}Enable{% endif %}</button></form></td></tr>
+              {% empty %}<tr><td colspan="6" class="text-muted">No requirements configured.</td></tr>{% endfor %}
+              </tbody></table></div>
+            <form method="post" class="row g-2 border-top pt-3">{% csrf_token %}
+              <input type="hidden" name="action" value="save_review_document"><input type="hidden" name="stage_id" value="{{ stage.id }}">
+              <div class="col-md-3"><label class="form-label">Document name</label><input class="form-control" name="document_name" placeholder="Coding Report" required></div>
+              <div class="col-md-2"><label class="form-label">Key</label><input class="form-control" name="document_key" placeholder="coding-report" pattern="[a-z0-9-]+" required></div>
+              <div class="col-md-3"><label class="form-label">Allowed extensions</label><input class="form-control" name="allowed_extensions" value="pdf,ppt,pptx,doc,docx"></div>
+              <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_required" checked id="required-{{ stage.id }}"><label class="form-check-label" for="required-{{ stage.id }}">Required</label></div></div>
+              <div class="col-md-2 d-flex align-items-end"><button class="btn btn-success w-100" type="submit">Add / Update</button></div>
+            </form>
+          </div>
+          {% empty %}<div class="alert alert-info">No review stages configured yet. Create the stages used by your department.</div>{% endfor %}
         </div>
       </div>
 
