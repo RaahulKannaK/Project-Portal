@@ -1373,8 +1373,20 @@ const documentNames = {
     "{{ document.key|escapejs }}": "{{ document.name|escapejs }}",
   {% endfor %}
 };
-const highlightedPdfs = {};
-const mentorInfoData = {};
+// Actual annotated PDF files saved by the mentor for this team, stage and document.
+const highlightedPdfs = {
+  {% for file_key, info in highlighted_pdfs.items %}
+    "{{ file_key|escapejs }}": "{{ info.url|default:''|escapejs }}",
+  {% endfor %}
+};
+const mentorInfoData = {
+  {% for file_key, info in highlighted_pdfs.items %}
+    "{{ file_key|escapejs }}": {
+      mentor_name: "{{ info.mentor_name|default:''|escapejs }}",
+      updated_at: "{{ info.updated_at|default:''|date:'M d, Y H:i'|escapejs }}"
+    },
+  {% endfor %}
+};
 const remarksByType = {
   {% for document in dynamic_review_documents %}
     "{{ document.key|escapejs }}": [
@@ -1583,11 +1595,13 @@ function switchVersion(version) {
   const mentorInfoDiv = document.getElementById('mentorInfo');
   const remarks = remarksByType[currentFileType] || [];
   
-  if(version === 'highlighted' && remarks.length > 0) {
-    const firstRemark = remarks[0];
-    document.getElementById('mentorName').textContent = 'Reviewed by: ' + (firstRemark.mentor_name || 'Mentor');
-    document.getElementById('reviewDate').textContent = firstRemark.created_at || '';
-    mentorInfoDiv.style.display = 'flex';
+  if(version === 'highlighted') {
+    const savedFileInfo = mentorInfoData[currentFileType] || {};
+    const firstRemark = remarks[0] || {};
+    const mentorName = savedFileInfo.mentor_name || firstRemark.mentor_name || 'Mentor';
+    document.getElementById('mentorName').textContent = 'Reviewed by: ' + mentorName;
+    document.getElementById('reviewDate').textContent = savedFileInfo.updated_at || firstRemark.created_at || '';
+    mentorInfoDiv.style.display = highlightedPdfs[currentFileType] || remarks.length ? 'flex' : 'none';
   } else {
     mentorInfoDiv.style.display = 'none';
   }
@@ -1661,12 +1675,21 @@ async function rerenderPDF() {
 
 // ─── LOAD PDF VIEWER ───
 async function loadViewer() {
-  const url = currentVersion === 'highlighted' && highlightedPdfs[currentFileType]
-    ? highlightedPdfs[currentFileType]
-    : fileUrls[currentFileType];
+  const originalUrl = fileUrls[currentFileType] || '';
+  const highlightedUrl = highlightedPdfs[currentFileType] || '';
+  const url = currentVersion === 'highlighted' ? highlightedUrl : originalUrl;
 
   if(!url) {
-    pdfViewer.innerHTML = '<div class="no-file-message"><i class="fas fa-exclamation-circle"></i> No file uploaded for this category</div>';
+    const message = currentVersion === 'highlighted'
+      ? 'The mentor-reviewed PDF is not available yet. Your mentor may have saved remarks without publishing an annotated PDF.'
+      : 'No file uploaded for this category.';
+    pdfViewer.innerHTML = `
+      <div class="no-file-message" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px;text-align:center;padding:30px;">
+        <i class="fas ${currentVersion === 'highlighted' ? 'fa-highlighter' : 'fa-file-circle-exclamation'}" style="font-size:42px;margin-bottom:16px;color:var(--primary);"></i>
+        <strong style="margin-bottom:8px;">${currentVersion === 'highlighted' ? 'Mentor Reviewed PDF' : 'Original Document'}</strong>
+        <span>${message}</span>
+        ${currentVersion === 'highlighted' && originalUrl ? '<button type="button" class="btn-primary-custom" style="margin-top:18px;" onclick="switchVersion(\\'original\\')">View Original Document</button>' : ''}
+      </div>`;
     return;
   }
 
