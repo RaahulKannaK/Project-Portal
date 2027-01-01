@@ -409,7 +409,11 @@
                 <div class="document-actions">
                   {% for document in team.review_documents %}
                     {% if document.file and document.file.cloudinary_url %}
+                      {% if document.key == "ppt" %}
+                      <a class="glass-button" href="{% url 'one_ppt' %}?team_name={{ team.team_name|urlencode }}" style="margin:4px;">{{ document.name }} <i class="fas fa-highlighter ms-1"></i></a>
+                    {% else %}
                       <a class="glass-button" href="{{ document.file.cloudinary_url }}" target="_blank" rel="noopener" style="margin:4px;">{{ document.name }}</a>
+                    {% endif %}
                     {% else %}
                       <span class="badge bg-secondary align-self-center">{{ document.name }} · Not uploaded</span>
                     {% endif %}
