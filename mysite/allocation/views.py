@@ -5644,6 +5644,9 @@ def zero_ma1(request):
         }
     
     print("DEBUG: Highlighted PDFs fetched →", highlighted_pdfs)
+    dynamic_review_documents = _attach_legacy_highlighted_pdfs(
+        dynamic_review_documents, highlighted_pdfs
+    )
 
     # ---------------------------
     # 8️⃣ Final Render
@@ -5796,6 +5799,9 @@ def one_ma1(request):
     dynamic_review_documents = _attach_legacy_highlighted_pdfs(
         dynamic_review_documents, highlighted_pdfs
     )
+    dynamic_review_documents = _attach_legacy_highlighted_pdfs(
+        dynamic_review_documents, highlighted_pdfs
+    )
 
     # ---------------------------
     # 8️⃣ Final Render
@@ -5942,6 +5948,9 @@ def two_ma1(request):
         }
     
     print("DEBUG: Highlighted files fetched →", highlighted_pdfs)
+    dynamic_review_documents = _attach_legacy_highlighted_pdfs(
+        dynamic_review_documents, highlighted_pdfs
+    )
 
     # ---------------------------
     # 8️⃣ Final Render
@@ -6088,6 +6097,9 @@ def three_ma1(request):
         }
     
     print("DEBUG: Highlighted files fetched →", highlighted_pdfs)
+    dynamic_review_documents = _attach_legacy_highlighted_pdfs(
+        dynamic_review_documents, highlighted_pdfs
+    )
 
     # ---------------------------
     # 8️⃣ Final Render
