@@ -1597,7 +1597,7 @@ body {
 // ─── DATA FROM DJANGO ───
 const fileUrls = {
   {% for document in dynamic_review_documents %}
-    "{{ document.key|escapejs }}": "{{ document.uploaded_url|default:''|escapejs }}",
+    "{{ document.key|escapejs }}": "{{ document.preview_url|default:''|escapejs }}",
   {% endfor %}
 };
 const documentNames = {
