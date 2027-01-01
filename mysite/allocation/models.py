@@ -196,6 +196,27 @@ class ZerothReviewRemark(models.Model):
         return f"{self.team_name} - {self.heading[:50]}"
 
 
+class ReviewDocumentRemark(models.Model):
+    """Coordinate-preserving mentor annotations for any uploaded review PDF."""
+    team_name = models.CharField(max_length=255)
+    mentor_name = models.CharField(max_length=255)
+    review_stage = models.CharField(max_length=10)
+    document_key = models.CharField(max_length=100)
+    heading = models.CharField(max_length=255)
+    remark = models.TextField()
+    color = models.CharField(max_length=20, default="#ffe066")
+    coordinates = models.TextField(default="{}", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("team_name", "mentor_name", "review_stage", "document_key", "heading")
+        ordering = ("id",)
+
+    def __str__(self):
+        return f"{self.team_name} - {self.document_key} - {self.heading[:50]}"
+
+
 class FirstReviewRemark(models.Model):
     team_name = models.CharField(max_length=255)
     mentor_name = models.CharField(max_length=255)
