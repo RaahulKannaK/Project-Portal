@@ -2162,6 +2162,14 @@ def coordinator_dashboard(request):
         messages.success(request, f"'{requirement.name}' visibility updated.")
         return redirect("/coordinator/dashboard/#reviews")
 
+
+    if request.method == "POST" and request.POST.get("action") == "delete_review_document":
+        requirement = get_object_or_404(ReviewDocumentRequirement, pk=request.POST.get("requirement_id"))
+        document_name = requirement.name
+        requirement.delete()
+        messages.success(request, f"Review document requirement '{document_name}' deleted. Existing uploaded files are not deleted.")
+        return redirect("/coordinator/dashboard/#reviews")
+
     # Password reset handler
     password_updated = False
     password_error = None
