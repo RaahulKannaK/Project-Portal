@@ -1643,6 +1643,52 @@ function loadRemarks(fileType) {
   remarksContainer.innerHTML = html;
 }
 
+// ─── PDF PAGE RENDERER ───
+async function renderPage(pageNumber, container) {
+  if (!pdfDoc || !container) return;
+
+  const page = await pdfDoc.getPage(pageNumber);
+  const viewport = page.getViewport({ scale: scale });
+  const pageDiv = document.createElement('div');
+  pageDiv.className = 'pdf-page';
+  pageDiv.dataset.pageNumber = String(pageNumber);
+  pageDiv.style.position = 'relative';
+  pageDiv.style.width = viewport.width + 'px';
+  pageDiv.style.height = viewport.height + 'px';
+  pageDiv.style.margin = '0 auto 18px';
+  pageDiv.style.background = '#fff';
+  pageDiv.style.boxShadow = '0 2px 12px rgba(0,0,0,.12)';
+
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  const pixelRatio = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = Math.floor(viewport.width * pixelRatio);
+  canvas.height = Math.floor(viewport.height * pixelRatio);
+  canvas.style.width = viewport.width + 'px';
+  canvas.style.height = viewport.height + 'px';
+  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  pageDiv.appendChild(canvas);
+
+  const annotationLayer = document.createElement('div');
+  annotationLayer.className = 'pdf-annotation-layer';
+  annotationLayer.style.position = 'absolute';
+  annotationLayer.style.left = '0';
+  annotationLayer.style.top = '0';
+  annotationLayer.style.width = viewport.width + 'px';
+  annotationLayer.style.height = viewport.height + 'px';
+  annotationLayer.style.pointerEvents = 'none';
+  pageDiv.appendChild(annotationLayer);
+  container.appendChild(pageDiv);
+
+  await page.render({ canvasContext: context, viewport: viewport }).promise;
+  renderedPages.set(pageNumber, {
+    pageDiv: pageDiv,
+    canvas: canvas,
+    annotationLayer: annotationLayer,
+    viewport: viewport
+  });
+}
+
 // ─── ZOOM FUNCTIONS ───
 function zoomIn() {
   scale = Math.min(scale + 0.2, 3.0);
@@ -1755,9 +1801,11 @@ async function loadViewer() {
     const loadingTask = pdfjsLib.getDocument({ url: url });
     pdfDoc = await loadingTask.promise;
     totalPages = pdfDoc.numPages;
-    document.getElementById('totalPages').textContent = totalPages;
+    const totalPagesElement = document.getElementById('totalPages');
+    if (totalPagesElement) totalPagesElement.textContent = totalPages;
 
     const pagesContainer = document.getElementById('pdfPages');
+    if (!pagesContainer) throw new Error('PDF page container was not created.');
     renderedPages.clear();
 
     for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
