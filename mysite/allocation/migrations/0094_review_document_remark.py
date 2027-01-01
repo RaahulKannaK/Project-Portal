@@ -1,15 +1,39 @@
 # Coordinate-preserving annotations for dynamic mentor review documents.
-# TiDB may retain the table after an interrupted deployment even when Django
-# did not record this migration. Make the database operation safe to retry.
+# The table may already exist in TiDB after an interrupted earlier deployment.
+# Keep Django's migration state in sync without dropping or recreating that data.
 from django.db import migrations, models
 
 
 def create_table_if_missing(apps, schema_editor):
-    model = apps.get_model("allocation", "ReviewDocumentRemark")
-    table_name = model._meta.db_table
+    table_name = "allocation_reviewdocumentremark"
     existing_tables = set(schema_editor.connection.introspection.table_names())
-    if table_name not in existing_tables:
-        schema_editor.create_model(model)
+    if table_name in existing_tables:
+        return
+
+    # RunPython receives the *pre-migration* app registry, so this model must
+    # be built here rather than fetched with apps.get_model().
+    attrs = {
+        "__module__": "allocation.models",
+        "id": models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID"),
+        "team_name": models.CharField(max_length=255),
+        "mentor_name": models.CharField(max_length=255),
+        "review_stage": models.CharField(max_length=10),
+        "document_key": models.CharField(max_length=100),
+        "heading": models.CharField(max_length=255),
+        "remark": models.TextField(),
+        "color": models.CharField(max_length=20, default="#ffe066"),
+        "coordinates": models.TextField(default="{}", blank=True),
+        "created_at": models.DateTimeField(auto_now_add=True),
+        "updated_at": models.DateTimeField(auto_now=True),
+        "Meta": type("Meta", (), {
+            "app_label": "allocation",
+            "db_table": table_name,
+            "ordering": ("id",),
+            "unique_together": {("team_name", "mentor_name", "review_stage", "document_key", "heading")},
+        }),
+    }
+    model = type("ReviewDocumentRemark", (models.Model,), attrs)
+    schema_editor.create_model(model)
 
 
 class Migration(migrations.Migration):
