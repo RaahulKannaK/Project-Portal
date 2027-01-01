@@ -411,3 +411,36 @@ class ImportJob(models.Model):
     def __str__(self):
         return f"{self.import_type} import #{self.pk} ({self.status})"
 
+
+
+class ReviewStage(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    slug = models.SlugField(max_length=100, unique=True)
+    description = models.TextField(blank=True)
+    order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return self.name
+
+
+class ReviewDocumentRequirement(models.Model):
+    stage = models.ForeignKey(ReviewStage, on_delete=models.CASCADE, related_name="document_requirements")
+    name = models.CharField(max_length=120)
+    key = models.SlugField(max_length=120)
+    is_required = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    order = models.PositiveIntegerField(default=0)
+    allowed_extensions = models.CharField(max_length=120, default="pdf,ppt,pptx,doc,docx")
+
+    class Meta:
+        ordering = ["order", "id"]
+        constraints = [models.UniqueConstraint(fields=["stage", "key"], name="unique_review_document_key_per_stage")]
+
+    def __str__(self):
+        return f"{self.stage.name}: {self.name}"
