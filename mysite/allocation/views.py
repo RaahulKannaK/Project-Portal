@@ -5489,6 +5489,8 @@ def zero_ma1(request):
         "team": team,  # 🔥 Pass full team object for reupload checks
         "uploaded_files": uploaded_files,
         "dynamic_review_documents": dynamic_review_documents,
+        "upload_enabled": any(item.get("upload_allowed") for item in dynamic_review_documents),
+        "reupload_allowed": any(item.get("uploaded_url") and item.get("upload_allowed") for item in dynamic_review_documents),
         "remarks_by_type": remarks_by_type,
         "highlighted_pdfs": highlighted_pdfs,
     })
@@ -5628,6 +5630,8 @@ def one_ma1(request):
         "team_name": team_title,
         "uploaded_files": uploaded_files,
         "dynamic_review_documents": dynamic_review_documents,
+        "upload_enabled": any(item.get("upload_allowed") for item in dynamic_review_documents),
+        "reupload_allowed": any(item.get("uploaded_url") and item.get("upload_allowed") for item in dynamic_review_documents),
         "remarks_by_type": remarks_by_type,
         "highlighted_pdfs": highlighted_pdfs,
     })
@@ -5765,6 +5769,8 @@ def two_ma1(request):
         "team_name": team_title,
         "uploaded_files": uploaded_files,
         "dynamic_review_documents": dynamic_review_documents,
+        "upload_enabled": any(item.get("upload_allowed") for item in dynamic_review_documents),
+        "reupload_allowed": any(item.get("uploaded_url") and item.get("upload_allowed") for item in dynamic_review_documents),
         "remarks_by_type": remarks_by_type,
         "highlighted_pdfs": highlighted_pdfs,
     })
@@ -5902,6 +5908,8 @@ def three_ma1(request):
         "team_name": team_title,
         "uploaded_files": uploaded_files,
         "dynamic_review_documents": dynamic_review_documents,
+        "upload_enabled": any(item.get("upload_allowed") for item in dynamic_review_documents),
+        "reupload_allowed": any(item.get("uploaded_url") and item.get("upload_allowed") for item in dynamic_review_documents),
         "remarks_by_type": remarks_by_type,
         "highlighted_pdfs": highlighted_pdfs,
     })
