@@ -1373,10 +1373,15 @@ const documentNames = {
     "{{ document.key|escapejs }}": "{{ document.name|escapejs }}",
   {% endfor %}
 };
-// Actual annotated PDF files saved by the mentor for this team, stage and document.
+// The legacy mentor reviewer stores a flattened highlighted PDF in ProjectRemarks.
 const highlightedPdfs = {
-  {% for file_key, info in highlighted_pdfs.items %}
-    "{{ file_key|escapejs }}": "{{ info.url|default:''|escapejs }}",
+  {% for document in dynamic_review_documents %}
+    "{{ document.key|escapejs }}": "{{ document.highlighted_preview_url|default:''|escapejs }}",
+  {% endfor %}
+};
+const fileIsPdf = {
+  {% for document in dynamic_review_documents %}
+    "{{ document.key|escapejs }}": {% if document.is_pdf %}true{% else %}false{% endif %},
   {% endfor %}
 };
 const mentorInfoData = {
@@ -1675,19 +1680,21 @@ async function rerenderPDF() {
 
 // ─── LOAD PDF VIEWER ───
 async function loadViewer() {
-  // The current dynamic mentor reviewer saves the annotated selections and
-  // their normalized PDF coordinates in ReviewDocumentRemark. It does not
-  // create a second Cloudinary PDF. Always load the student's original PDF
-  // and draw those saved highlights over it in the Mentor Reviewed view.
-  const url = fileUrls[currentFileType] || '';
+  // Prefer the actual annotated PDF saved by the original mentor workflow.
+  // If no flattened PDF exists, render the original and overlay saved coordinates.
+  const originalUrl = fileUrls[currentFileType] || '';
+  const savedHighlightedUrl = highlightedPdfs[currentFileType] || '';
+  const usingSavedHighlightedPdf = currentVersion === 'highlighted' && !!savedHighlightedUrl;
+  const url = usingSavedHighlightedPdf ? savedHighlightedUrl : originalUrl;
 
   if (!url) {
     pdfViewer.innerHTML = '<div class="no-file-message"><i class="fas fa-exclamation-circle"></i> No document is available for this category.</div>';
     return;
   }
 
-  const cleanUrl = url.toLowerCase().split('?')[0];
-  const isPdf = cleanUrl.endsWith('.pdf');
+  // The preview URL is a same-origin proxy and has no .pdf suffix. Use the
+  // uploaded document's real extension instead of testing the proxy URL.
+  const isPdf = !!fileIsPdf[currentFileType];
 
   if (!isPdf) {
     const label = documentNames[currentFileType] || 'Review document';
@@ -1737,7 +1744,7 @@ async function loadViewer() {
       await renderPage(pageNumber, pagesContainer);
     }
 
-    if (currentVersion === 'highlighted') {
+    if (currentVersion === 'highlighted' && !usingSavedHighlightedPdf) {
       drawHighlights();
     }
   } catch (error) {
