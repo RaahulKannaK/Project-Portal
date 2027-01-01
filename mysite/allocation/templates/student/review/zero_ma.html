@@ -1276,7 +1276,7 @@ body {
     </div>
 
     <!-- 🔥 RE-UPLOAD ALERT -->
-    {% if team.status == 'pending_update' and team.needs_update_problem %}
+    {% if reupload_allowed %}
     <div class="reupload-alert">
       <i class="fas fa-bell"></i>
       <div class="alert-content">
@@ -1659,15 +1659,11 @@ function showRemarks(){
   remarksSection.style.display="block";
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.querySelectorAll('.nav-item')[1].classList.add('active');
-  
+
   const hasRemarks = Object.values(remarksByType).some(arr => arr.length > 0);
-  if(hasRemarks) {
-    document.getElementById('highlightedBadge').style.display = 'inline-flex';
-  }
-  
-  if(fileUrls.abstract) switchFile('abstract');
-  else if(fileUrls.pdf) switchFile('pdf');
-  else const firstAvailableFile = Object.keys(fileUrls).find(key => fileUrls[key]);
+  if(hasRemarks) document.getElementById('highlightedBadge').style.display = 'inline-flex';
+
+  const firstAvailableFile = Object.keys(fileUrls).find(key => fileUrls[key]);
   if(firstAvailableFile) switchFile(firstAvailableFile);
 }
 
@@ -1821,8 +1817,7 @@ function switchFile(fileType) {
   document.querySelectorAll('.file-tab').forEach(tab => tab.classList.remove('active'));
   document.getElementById('tab-' + fileType).classList.add('active');
   
-  const typeNames = {'abstract': 'Abstract', 'pdf': 'Report', 'ppt': 'PPT Presentation'};
-  remarksTitle.textContent = 'Remarks for ' + typeNames[fileType];
+  remarksTitle.textContent = 'Remarks for ' + (documentNames[fileType] || fileType);
   
   loadRemarks(fileType);
   loadViewer();
