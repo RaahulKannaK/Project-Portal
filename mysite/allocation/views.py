@@ -6,7 +6,7 @@ from django.contrib import messages # type: ignore
 from django.contrib.auth import logout # type: ignore
 from django.http import JsonResponse # type: ignore
 from .models import ReviewDocumentRemark
-from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login,ImportJob,ReviewStage,ReviewDocumentRequirement
+from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login,ImportJob,ReviewStage,ReviewDocumentRequirement,ProjectFile
 from django.conf import settings # type: ignore
 from .train import allocate_mentors_ml
 from django.views.decorators.csrf import csrf_exempt # type: ignore
