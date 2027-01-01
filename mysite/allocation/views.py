@@ -7867,9 +7867,11 @@ def request_reupload_first(request):
             # 🔥 DELETE ALL first review related data for this team
             
             # 1. Delete ProjectFile records (uploaded files for first review)
+            # First Review uploads are stored by the dynamic workflow
+            # with review_type="one"; older records may use "first".
             files_deleted, _ = ProjectFile.objects.filter(
-                team_name=team_name, 
-                review_type="first"
+                team_name=team_name,
+                review_type__in=("first", "one")
             ).delete()
             print(f"🔥 Deleted {files_deleted} ProjectFile records for first review {team_name}")
             
@@ -7890,7 +7892,7 @@ def request_reupload_first(request):
             # 4. Delete ProjectRemarks (annotated PDFs)
             project_remarks_deleted, _ = ProjectRemarks.objects.filter(
                 team_name=team_name,
-                review_type="first"
+                review_type__in=("first", "one")
             ).delete()
             print(f"🔥 Deleted {project_remarks_deleted} ProjectRemarks records")
             
