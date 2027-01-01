@@ -5355,9 +5355,18 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type,
     }
     reason = str(getattr(team, "modification_reason", "") or "")
     marker = stage_markers.get(stage_slug, "")
+    # The mentor request may be stored with whitespace or an explanatory
+    # prefix before the stage marker. Match the exact stage marker anywhere
+    # in the reason, while still requiring the team's re-upload flag. This
+    # keeps a request for one review stage from unlocking another stage.
+    reupload_flag = bool(
+        team and (
+            getattr(team, "needs_update_problem", False)
+            or getattr(team, "reupload_allowed", False)
+        )
+    )
     reupload_allowed = bool(
-        team and team.needs_update_problem and marker
-        and reason.upper().startswith(marker.upper())
+        reupload_flag and marker and marker.upper() in reason.upper()
     )
 
     if request.method == "POST":
