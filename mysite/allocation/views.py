@@ -5072,7 +5072,7 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type)
                 if not url:
                     raise ValueError("Cloudinary did not return a secure URL.")
                 ProjectFile.objects.update_or_create(team_name=team_title, review_type=review_type,
-                    file_type=requirement.key[:20], defaults={"cloudinary_url": url})
+                    file_type=requirement.key, defaults={"cloudinary_url": url})
                 uploaded[requirement.key] = url
             except Exception as exc:
                 errors.append(f"{requirement.name}: upload failed ({str(exc)[:160]}).")
