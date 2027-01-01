@@ -38,11 +38,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # -----------------------------
 SECRET_KEY = os.getenv("SECRET_KEY")
 
-DEBUG = False
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '10.79.10.25', 'yourdomain.com', 'www.yourdomain.com']
-
-DEBUG = True
-ALLOWED_HOSTS = ['*']
+# Production-safe defaults. Add any custom domain to the Render
+# ALLOWED_HOSTS environment variable as a comma-separated list.
+DEBUG = os.getenv("DEBUG", "False").strip().lower() in {"1", "true", "yes", "on"}
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv(
+        "ALLOWED_HOSTS",
+        "project-portal-e6ct.onrender.com,localhost,127.0.0.1"
+    ).split(",")
+    if host.strip()
+]
 
 # -----------------------------
 # Installed apps
