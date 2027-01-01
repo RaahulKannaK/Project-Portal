@@ -4134,6 +4134,35 @@ def mentor_review_document(request, review_stage, team_name, document_key):
     if not project_file or not project_file.cloudinary_url:
         raise Http404("The requested review document was not found")
 
+    # Build the sidebar from this review stage's actual configured requirements.
+    # Never point unrelated labels (Review Paper/Base Paper) at the currently open file.
+    stage_slug = stage_map[review_stage]
+    stage = ReviewStage.objects.filter(slug=stage_slug, is_active=True).first()
+    requirements = list(
+        ReviewDocumentRequirement.objects.filter(
+            stage=stage, is_active=True
+        ).order_by("order", "id")
+    ) if stage else []
+    uploaded_files = {
+        item.file_type: item
+        for item in ProjectFile.objects.filter(
+            team_name=team_name,
+            review_type=review_stage,
+        ).order_by("uploaded_at", "id")
+    }
+    review_documents = [
+        {
+            "key": requirement.key,
+            "name": requirement.name,
+            "file": uploaded_files.get(requirement.key),
+            "available": bool(
+                uploaded_files.get(requirement.key)
+                and uploaded_files[requirement.key].cloudinary_url
+            ),
+        }
+        for requirement in requirements
+    ]
+
     file_url = project_file.cloudinary_url
     is_pdf = ".pdf" in file_url.lower().split("?")[0]
     saved_remarks = []
@@ -4163,7 +4192,11 @@ def mentor_review_document(request, review_stage, team_name, document_key):
         "review_stage_code": review_stage,
         "review_stage_label": stage_map[review_stage].replace("-", " ").title(),
         "document_key": document_key,
-        "document_name": document_key.replace("-", " ").replace("_", " ").title(),
+        "document_name": next(
+            (item["name"] for item in review_documents if item["key"] == document_key),
+            document_key.replace("-", " ").replace("_", " ").title(),
+        ),
+        "review_documents": review_documents,
         "pdf_url": file_url,
         "file_url": file_url,
         "is_pdf": is_pdf,
