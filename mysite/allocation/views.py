@@ -5238,16 +5238,29 @@ def student_review_pdf(request, review_stage, document_key):
     if not project_file or not project_file.cloudinary_url:
         raise Http404("Review document not found")
 
+    # The original reviewer workflow stores a flattened, highlighted PDF in
+    # ProjectRemarks. Prefer that exact file for the student's Mentor Reviewed
+    # view; otherwise the client draws ReviewDocumentRemark coordinates.
+    source_url = project_file.cloudinary_url
+    if request.GET.get("version") == "highlighted":
+        saved_review = ProjectRemarks.objects.filter(
+            team_name=team.project_title,
+            review_type=stage_codes[review_stage],
+            original_file=project_file,
+        ).order_by("-updated_at", "-id").first()
+        if saved_review and saved_review.cloudinary_url:
+            source_url = saved_review.cloudinary_url
+
     try:
         remote = urlopen(URLRequest(
-            project_file.cloudinary_url,
+            source_url,
             headers={"User-Agent": "ProjectPortal-PDF-Viewer/1.0"}
         ), timeout=25)
     except Exception:
         raise Http404("The stored PDF could not be retrieved")
 
     content_type = remote.headers.get("Content-Type", "application/pdf")
-    if "pdf" not in content_type.lower() and not project_file.cloudinary_url.lower().split("?")[0].endswith(".pdf"):
+    if "pdf" not in content_type.lower() and not source_url.lower().split("?")[0].endswith(".pdf"):
         remote.close()
         raise Http404("The selected document is not a PDF")
 
@@ -5373,6 +5386,14 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type,
                 "created_at": item.created_at,
                 "mentor_name": item.mentor_name,
             })
+        saved_annotated = (
+            ProjectRemarks.objects.filter(
+                team_name=team_title,
+                review_type=review_type,
+                original_file=current_file,
+            ).order_by("-updated_at", "-id").first()
+            if current_file else None
+        )
         documents.append({
             "name": req.name,
             "key": req.key,
@@ -5380,6 +5401,8 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type,
             "allowed_extensions": req.allowed_extensions,
             "uploaded_url": getattr(current_file, "cloudinary_url", ""),
             "preview_url": reverse("student_review_pdf", kwargs={"review_stage": review_type, "document_key": req.key}) if current_file and current_file.cloudinary_url else "",
+            "highlighted_preview_url": (reverse("student_review_pdf", kwargs={"review_stage": review_type, "document_key": req.key}) + "?version=highlighted") if saved_annotated and saved_annotated.cloudinary_url else "",
+            "is_pdf": bool(current_file and str(current_file.cloudinary_url).lower().split("?")[0].endswith(".pdf")),
             "upload_allowed": not current_file or reupload_allowed,
             "reupload_requested": reupload_allowed,
             "remarks": remarks,
