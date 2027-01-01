@@ -1288,6 +1288,54 @@ body {
 
     <!-- UPLOAD SECTION -->
     <div id="uploadSection">
+
+        <form class="dynamic-review-upload" id="dynamicReviewUpload" method="POST" enctype="multipart/form-data" style="margin:0 0 22px;padding:20px;border:1px solid #dbe3ef;border-radius:14px;background:#fff;color:#172033;">
+          {% csrf_token %}
+          <h5 style="margin:0 0 6px;">Review Documents</h5>
+          <p style="margin:0 0 16px;color:#64748b;">Upload each document required by your coordinator. You can upload or replace documents separately.</p>
+          {% if dynamic_review_documents %}
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;">
+              {% for document in dynamic_review_documents %}
+                <div style="padding:15px;border:1px solid #e2e8f0;border-radius:12px;">
+                  <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+                    <strong>{{ document.name }}</strong>
+                    <span style="font-size:12px;color:{% if document.uploaded_url %}#15803d{% elif document.required %}#b45309{% else %}#64748b{% endif %};">{% if document.uploaded_url %}Uploaded{% elif document.required %}Required{% else %}Optional{% endif %}</span>
+                  </div>
+                  <p style="font-size:12px;color:#64748b;margin:7px 0;">Accepted: {{ document.allowed_extensions }} · Max 20 MB</p>
+                  {% if document.uploaded_url %}<a href="{{ document.uploaded_url }}" target="_blank" rel="noopener">View current file</a>{% else %}<span style="font-size:13px;color:#64748b;">Not uploaded yet</span>{% endif %}
+                  <input type="file" name="document_{{ document.key }}" style="display:block;width:100%;margin-top:12px;" />
+                </div>
+              {% endfor %}
+            </div>
+            <button type="submit" id="dynamicReviewSubmit" style="margin-top:16px;padding:10px 18px;border:0;border-radius:8px;background:#1d4ed8;color:white;font-weight:600;cursor:pointer;">Upload selected documents</button>
+            <div id="dynamicReviewMessage" role="status" style="margin-top:10px;font-size:13px;"></div>
+          {% else %}
+            <p style="margin:0;color:#b45309;">No active documents have been configured for this review yet.</p>
+          {% endif %}
+        </form>
+        <script>
+        (function(){
+          const form=document.getElementById('dynamicReviewUpload');
+          if(!form) return;
+          form.addEventListener('submit',async function(event){
+            event.preventDefault();
+            const inputs=[...form.querySelectorAll('input[type="file"]')];
+            if(!inputs.some(input=>input.files&&input.files.length)){document.getElementById('dynamicReviewMessage').textContent='Choose at least one document.';return;}
+            const button=document.getElementById('dynamicReviewSubmit');
+            const message=document.getElementById('dynamicReviewMessage');
+            button.disabled=true;button.textContent='Uploading…';message.textContent='';
+            try{
+              const response=await fetch(window.location.href,{method:'POST',body:new FormData(form),headers:{'X-Requested-With':'XMLHttpRequest'}});
+              const data=await response.json();
+              message.textContent=data.message||'Upload finished.';
+              message.style.color=response.ok?'#15803d':'#b91c1c';
+              if(response.ok) window.location.reload();
+            }catch(error){message.textContent='Upload failed. Please try again.';message.style.color='#b91c1c';}
+            finally{button.disabled=false;button.textContent='Upload selected documents';}
+          });
+        })();
+        </script>
+
       <form id="uploadForm" method="POST" enctype="multipart/form-data">
         <div class="upload-grid">
 
