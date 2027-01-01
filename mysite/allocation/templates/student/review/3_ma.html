@@ -1601,7 +1601,7 @@ function switchVersion(version) {
     const mentorName = savedFileInfo.mentor_name || firstRemark.mentor_name || 'Mentor';
     document.getElementById('mentorName').textContent = 'Reviewed by: ' + mentorName;
     document.getElementById('reviewDate').textContent = savedFileInfo.updated_at || firstRemark.created_at || '';
-    mentorInfoDiv.style.display = highlightedPdfs[currentFileType] || remarks.length ? 'flex' : 'none';
+    mentorInfoDiv.style.display = remarks.length ? 'flex' : 'none';
   } else {
     mentorInfoDiv.style.display = 'none';
   }
@@ -1675,13 +1675,11 @@ async function rerenderPDF() {
 
 // ─── LOAD PDF VIEWER ───
 async function loadViewer() {
-  const originalUrl = fileUrls[currentFileType] || '';
-  const highlightedUrl = highlightedPdfs[currentFileType] || '';
-
-  // Prefer the mentor's published annotated PDF. If none was generated,
-  // render the original PDF and draw the saved mentor highlights on top.
-  const useSavedHighlightedPdf = currentVersion === 'highlighted' && !!highlightedUrl;
-  const url = useSavedHighlightedPdf ? highlightedUrl : originalUrl;
+  // The current dynamic mentor reviewer saves the annotated selections and
+  // their normalized PDF coordinates in ReviewDocumentRemark. It does not
+  // create a second Cloudinary PDF. Always load the student's original PDF
+  // and draw those saved highlights over it in the Mentor Reviewed view.
+  const url = fileUrls[currentFileType] || '';
 
   if (!url) {
     pdfViewer.innerHTML = '<div class="no-file-message"><i class="fas fa-exclamation-circle"></i> No document is available for this category.</div>';
@@ -1696,7 +1694,7 @@ async function loadViewer() {
     pdfViewer.innerHTML = `
       <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px;text-align:center;padding:30px;">
         <i class="fas fa-file-alt" style="font-size:56px;color:var(--primary);margin-bottom:18px;"></i>
-        <p style="margin-bottom:18px;color:#6b7280;">This file type cannot be previewed as a PDF.</p>
+        <p style="margin-bottom:18px;color:#6b7280;">Preview is not available for this file type.</p>
         <a href="${url}" target="_blank" rel="noopener" class="btn-primary-custom" style="text-decoration:none;">
           <i class="fas fa-external-link-alt me-2"></i> Open ${escapeHtml(label)}
         </a>
@@ -1715,7 +1713,7 @@ async function loadViewer() {
         <div style="flex:1;"></div>
         <span style="color:#666;font-size:13px;">
           <i class="fas fa-highlighter me-1"></i>
-          ${currentVersion === 'highlighted' ? (useSavedHighlightedPdf ? 'Mentor annotated PDF' : 'Mentor highlights and remarks') : 'Original document'}
+          ${currentVersion === 'highlighted' ? 'Mentor highlights and remarks' : 'Original document'}
         </span>
       </div>
       <div id="pdfPages" style="display:flex;flex-direction:column;align-items:center;width:100%;"></div>
@@ -1739,9 +1737,7 @@ async function loadViewer() {
       await renderPage(pageNumber, pagesContainer);
     }
 
-    // If the mentor's published annotated PDF is unavailable, use the
-    // saved normalized coordinates so students can still see every highlight.
-    if (currentVersion === 'highlighted' && !useSavedHighlightedPdf) {
+    if (currentVersion === 'highlighted') {
       drawHighlights();
     }
   } catch (error) {
@@ -1749,8 +1745,8 @@ async function loadViewer() {
     pdfViewer.innerHTML = `
       <div class="no-file-message" style="padding:28px;text-align:center;">
         <i class="fas fa-exclamation-triangle" style="font-size:38px;margin-bottom:12px;"></i>
-        <p>Unable to display this PDF. Please try opening the document again.</p>
-        <a href="${url}" target="_blank" rel="noopener">Open PDF in a new tab</a>
+        <p>Unable to display this PDF in the review panel.</p>
+        <a href="${url}" target="_blank" rel="noopener">Open the original PDF</a>
       </div>`;
   }
 }
