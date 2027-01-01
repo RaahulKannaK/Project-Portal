@@ -336,7 +336,7 @@ class ProjectFile(models.Model):
     team_name = models.CharField(max_length=200)  # just team name, no FK
     review_type = models.CharField(max_length=20)  # e.g., "zero"
     file_type = models.CharField(max_length=120)   # coordinator-defined review document key
-    cloudinary_url = models.URLField()             # Cloudinary URL
+    cloudinary_url = models.URLField(max_length=2048)  # Cloudinary URL
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -347,7 +347,7 @@ class ProjectRemarks(models.Model):
     review_type = models.CharField(max_length=20)      # "zero", "mid", "final"
     file_type = models.CharField(max_length=20)        # "abstract", "ppt", "report"
     mentor_name = models.CharField(max_length=100)     # who annotated
-    cloudinary_url = models.URLField()                  # annotated PDF URL
+    cloudinary_url = models.URLField(max_length=2048)  # annotated PDF URL
     original_file = models.ForeignKey(                 # link to source file
         ProjectFile, 
         on_delete=models.SET_NULL, 
