@@ -406,7 +406,17 @@
             {% for team in allocated_teams %}
               <div class="document-team-card">
                 <strong>{{ forloop.counter }}. {{ team.team_name }}</strong>
-                <div class="document-actions"><a class="glass-button" href="{% url 'one_ppt' %}?team_name={{ team.team_name|urlencode }}" style="margin:4px;">PPT</a></div>
+                <div class="document-actions">
+                  {% for document in team.review_documents %}
+                    {% if document.file and document.file.cloudinary_url %}
+                      <a class="glass-button" href="{{ document.file.cloudinary_url }}" target="_blank" rel="noopener" style="margin:4px;">{{ document.name }}</a>
+                    {% else %}
+                      <span class="badge bg-secondary align-self-center">{{ document.name }} · Not uploaded</span>
+                    {% endif %}
+                  {% empty %}
+                    <span class="text-light small">No active document requirements configured for this review.</span>
+                  {% endfor %}
+                </div>
               </div>
             {% empty %}
               <p>No allocated teams available.</p>
