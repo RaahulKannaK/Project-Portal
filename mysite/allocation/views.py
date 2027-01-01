@@ -5051,6 +5051,10 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type)
         if not requirements:
             return JsonResponse({"status": "error", "message": "No active document requirements are configured for this review."}, status=400)
         uploaded, errors = {}, []
+        safe_team_name = "".join(
+            char if char.isalnum() or char in "-_" else "_"
+            for char in str(team_title)
+        )[:80]
         for requirement in requirements:
             file_obj = request.FILES.get("document_" + requirement.key)
             if not file_obj:
@@ -5065,8 +5069,8 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type)
                 continue
             try:
                 result = cloudinary.uploader.upload(file_obj, resource_type="auto",
-                    folder=f"project_portal/Upload_docs/{stage.slug}/{team_title[:80]}",
-                    public_id=f"{requirement.key[:20]}_{review_type}_{team_title[:80]}",
+                    folder=f"project_portal/Upload_docs/{stage.slug}/{safe_team_name}",
+                    public_id=f"{requirement.key[:20]}_{review_type}_{safe_team_name}",
                     overwrite=True, unique_filename=False, access_mode="public")
                 url = result.get("secure_url")
                 if not url:
