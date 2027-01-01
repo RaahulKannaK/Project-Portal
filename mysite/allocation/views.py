@@ -7596,7 +7596,7 @@ def request_reupload(request):
             
             return JsonResponse({
                 "status": "success", 
-                "message": "Re-upload requested. All previous zeroth review data cleared.",
+                "message": "Re-upload requested. Previous annotations were cleared; your current files remain available until you replace them.",
                 "cleared": {
                     "files": files_deleted,
                     "remarks": remarks_deleted,
