@@ -5243,9 +5243,15 @@ def student_review_pdf(request, review_stage, document_key):
     # Older saved rows may have no original_file FK.
     source_url = project_file.cloudinary_url
     if request.GET.get("version") == "highlighted":
+        legacy_stage_codes = {
+            "zero": ("zero", "zeroth"),
+            "one": ("one", "first"),
+            "two": ("two", "second"),
+            "three": ("three", "third"),
+        }
         saved_reviews = list(ProjectRemarks.objects.filter(
             team_name=team.project_title,
-            review_type=stage_codes[review_stage],
+            review_type__in=legacy_stage_codes[review_stage],
         ).select_related("original_file").order_by("-updated_at", "-id"))
         saved_review = next(
             (item for item in saved_reviews
@@ -5403,9 +5409,15 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type,
         # ProjectRemarks rows may not have an original_file foreign key.
         saved_annotated = None
         if current_file:
+            legacy_stage_codes = {
+                "zero": ("zero", "zeroth"),
+                "one": ("one", "first"),
+                "two": ("two", "second"),
+                "three": ("three", "third"),
+            }
             saved_reviews = list(ProjectRemarks.objects.filter(
                 team_name=team_title,
-                review_type=review_type,
+                review_type__in=legacy_stage_codes.get(review_type, (review_type,)),
             ).select_related("original_file").order_by("-updated_at", "-id"))
             saved_annotated = next(
                 (item for item in saved_reviews
@@ -5427,6 +5439,10 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type,
             "uploaded_url": getattr(current_file, "cloudinary_url", ""),
             "preview_url": reverse("student_review_pdf", kwargs={"review_stage": review_type, "document_key": req.key}) if current_file and current_file.cloudinary_url else "",
             "highlighted_preview_url": (reverse("student_review_pdf", kwargs={"review_stage": review_type, "document_key": req.key}) + "?version=highlighted") if saved_annotated and saved_annotated.cloudinary_url else "",
+            # Embed the original Cloudinary PDF URL in an iframe for the flattened
+            # mentor-reviewed PDF. Browser PDF viewers allow iframe navigation
+            # without PDF.js cross-origin fetch restrictions.
+            "highlighted_direct_url": saved_annotated.cloudinary_url if saved_annotated and saved_annotated.cloudinary_url else "",
             "is_pdf": bool(current_file and str(current_file.cloudinary_url).lower().split("?")[0].endswith(".pdf")),
             "upload_allowed": not current_file or reupload_allowed,
             "reupload_requested": reupload_allowed,
