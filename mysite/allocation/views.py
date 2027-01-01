@@ -2880,6 +2880,7 @@ def save_allocations(request):
 
         prepared = []
         errors = []
+        submitted_team_keys = set()
 
         # Load only the small set of Team fields needed for title resolution once.
         # Normalize whitespace/case so Excel titles with NBSP or repeated spaces
@@ -2942,6 +2943,13 @@ def save_allocations(request):
             # Resolve using normalized project titles; saved allocations are
             # still queried by the submitted title for legacy renamed teams.
             normalized_team = _manual_team_title_key(team_value)
+            if normalized_team in submitted_team_keys:
+                errors.append(
+                    f"Row {index}: this project appears more than once in the submitted list. "
+                    "Keep one allocation row per project."
+                )
+                continue
+            submitted_team_keys.add(normalized_team)
             team_matches = team_title_lookup.get(normalized_team, [])[:2]
             saved_matches = saved_allocation_lookup.get(normalized_team, [])[:2]
 
@@ -3013,11 +3021,18 @@ def save_allocations(request):
 
         to_create = []
         to_update = []
-        existing_for_update = {
-            _manual_team_title_key(saved.team_name): saved
-            for matches in saved_allocation_lookup.values()
-            for saved in matches
-        }
+        # Preserve the newest saved row for each project and remove older
+        # exact/case-insensitive duplicates when that project is saved again.
+        existing_for_update = {}
+        duplicate_allocation_ids = set()
+        for matches in saved_allocation_lookup.values():
+            for saved in sorted(matches, key=lambda item: item.id, reverse=True):
+                saved_key = _manual_team_title_key(saved.team_name)
+                if saved_key in existing_for_update:
+                    duplicate_allocation_ids.add(saved.id)
+                else:
+                    existing_for_update[saved_key] = saved
+
         for team, target_team_name, mentor, alloc in prepared:
             values = {
                 "team_domain": (alloc.get("teamDomain") or "").strip()
@@ -3044,6 +3059,10 @@ def save_allocations(request):
                 for name in deleted_team_names:
                     delete_query |= Q(team_name__iexact=name)
                 AllocationResult.objects.filter(delete_query).delete()
+            if duplicate_allocation_ids:
+                AllocationResult.objects.filter(
+                    pk__in=duplicate_allocation_ids
+                ).delete()
             if to_update:
                 AllocationResult.objects.bulk_update(
                     to_update,
@@ -3057,8 +3076,12 @@ def save_allocations(request):
         return JsonResponse({
             "status": "success",
             "saved": len(prepared),
-            "deleted": len(deleted_team_names),
-            "message": f"{len(prepared)} allocation(s) saved and {len(deleted_team_names)} removed successfully."
+            "deleted": len(deleted_team_names) + len(duplicate_allocation_ids),
+            "message": (
+                f"{len(prepared)} allocation(s) saved, "
+                f"{len(deleted_team_names)} requested removal(s), and "
+                f"{len(duplicate_allocation_ids)} duplicate record(s) cleaned up."
+            )
         })
 
     except Exception as e:
