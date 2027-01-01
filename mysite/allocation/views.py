@@ -7560,6 +7560,10 @@ def request_reupload(request):
             # Use existing modification fields to track reupload request
             team.status = 'pending_update'
             team.modification_reason = f"[REUPLOAD REQUESTED by {mentor_name}]: {reason}"
+            # Clear annotations belonging to the previous version of this stage.
+            ReviewDocumentRemark.objects.filter(
+                team_name=team_name, review_stage="zero"
+            ).delete()
             team.needs_update_problem = True  # Flag that something needs update
             team.save()
             
@@ -7642,6 +7646,10 @@ def request_reupload_first(request):
             # Use existing modification fields to track reupload request
             team.status = 'pending_update'
             team.modification_reason = f"[FIRST REVIEW REUPLOAD REQUESTED by {mentor_name}]: {reason}"
+            # Clear annotations belonging to the previous version of this stage.
+            ReviewDocumentRemark.objects.filter(
+                team_name=team_name, review_stage="one"
+            ).delete()
             team.needs_update_problem = True
             team.save()
             
@@ -7721,6 +7729,10 @@ def request_reupload_second(request):
         if team:
             team.status = 'pending_update'
             team.modification_reason = f"[SECOND REVIEW REUPLOAD REQUESTED by {mentor_name}]: {reason}"
+            # Clear annotations belonging to the previous version of this stage.
+            ReviewDocumentRemark.objects.filter(
+                team_name=team_name, review_stage="two"
+            ).delete()
             team.needs_update_problem = True
             team.save()
             
@@ -7791,6 +7803,10 @@ def request_reupload_third(request):
         if team:
             team.status = 'pending_update'
             team.modification_reason = f"[THIRD REVIEW REUPLOAD REQUESTED by {mentor_name}]: {reason}"
+            # Clear annotations belonging to the previous version of this stage.
+            ReviewDocumentRemark.objects.filter(
+                team_name=team_name, review_stage="three"
+            ).delete()
             team.needs_update_problem = True
             team.save()
             
