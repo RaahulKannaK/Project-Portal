@@ -4149,8 +4149,9 @@ def zero_ppt(request):
     # =====================================================
     project_file = ProjectFile.objects.filter(
         team_name=team_name,
-        file_type="ppt"      # 👈 IMPORTANT
-    ).first()
+        review_type="zero",
+        file_type="ppt"
+    ).order_by("-uploaded_at", "-id").first()
 
     if not project_file:
         print("❌ PPT not uploaded in ProjectFile")
