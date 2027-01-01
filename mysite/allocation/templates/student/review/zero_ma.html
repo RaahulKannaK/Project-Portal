@@ -1337,7 +1337,7 @@ body {
         </script>
 
       <form id="uploadForm" method="POST" enctype="multipart/form-data">
-        <div class="upload-grid">
+        <div class="upload-grid" style="display:none;">
 
           <!-- ====== PPT CARD ====== -->
           <div class="upload-card {% if uploaded_files.ppt %}has-file{% endif %}" id="card-ppt">
@@ -1503,7 +1503,7 @@ body {
 
         </div>
 
-        <div class="submit-section">
+        <div class="submit-section" style="display:none;">
           <button type="button" class="btn-secondary-custom" onclick="resetAllFiles()" id="resetBtn" style="display:none;">
             <i class="fas fa-undo me-2"></i> Reset All
           </button>
