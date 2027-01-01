@@ -2789,9 +2789,13 @@ def allocate_view(request):
     existing_by_name = {}
     existing_rows = AllocationResult.objects.filter(
         team_name__in=allocations_df["team_name"].astype(str).tolist()
-    ).order_by("id")
+    ).order_by("-id")
+    duplicate_allocation_ids = []
     for existing in existing_rows:
-        existing_by_name.setdefault(existing.team_name, existing)
+        if existing.team_name in existing_by_name:
+            duplicate_allocation_ids.append(existing.id)
+        else:
+            existing_by_name[existing.team_name] = existing
 
     to_update = []
     to_create = []
@@ -2816,6 +2820,10 @@ def allocate_view(request):
 
     close_old_connections()
     with transaction.atomic():
+        if duplicate_allocation_ids:
+            AllocationResult.objects.filter(
+                pk__in=duplicate_allocation_ids
+            ).delete()
         if to_update:
             AllocationResult.objects.bulk_update(
                 to_update,
