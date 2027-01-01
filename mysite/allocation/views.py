@@ -4140,6 +4140,7 @@ def mentor_review_document(request, review_stage, team_name, document_key):
         "username": username,
         "team_name": team_name,
         "review_stage": stage_map[review_stage],
+        "review_stage_code": review_stage,
         "document_key": document_key,
         "document_name": document_key.replace("-", " ").replace("_", " ").title(),
         "file_url": file_url,
