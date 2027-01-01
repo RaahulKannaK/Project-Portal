@@ -1292,7 +1292,7 @@ body {
         <form class="dynamic-review-upload" id="dynamicReviewUpload" method="POST" enctype="multipart/form-data" style="margin:0 0 22px;padding:20px;border:1px solid #dbe3ef;border-radius:14px;background:#fff;color:#172033;">
           {% csrf_token %}
           <h5 style="margin:0 0 6px;">Review Documents</h5>
-          <p style="margin:0 0 16px;color:#64748b;">Upload each document required by your coordinator. You can upload or replace documents separately.</p>
+          <p style="margin:0 0 16px;color:#64748b;">Upload the documents required by your coordinator. Already uploaded documents are locked unless your mentor requests a re-upload.</p>
           {% if dynamic_review_documents %}
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;">
               {% for document in dynamic_review_documents %}
@@ -1302,12 +1302,25 @@ body {
                     <span style="font-size:12px;color:{% if document.uploaded_url %}#15803d{% elif document.required %}#b45309{% else %}#64748b{% endif %};">{% if document.uploaded_url %}Uploaded{% elif document.required %}Required{% else %}Optional{% endif %}</span>
                   </div>
                   <p style="font-size:12px;color:#64748b;margin:7px 0;">Accepted: {{ document.allowed_extensions }} · Max 20 MB</p>
-                  {% if document.uploaded_url %}<a href="{{ document.uploaded_url }}" target="_blank" rel="noopener">View current file</a>{% else %}<span style="font-size:13px;color:#64748b;">Not uploaded yet</span>{% endif %}
-                  <input type="file" name="document_{{ document.key }}" style="display:block;width:100%;margin-top:12px;" />
+                  {% if document.uploaded_url %}
+                    <a href="{{ document.uploaded_url }}" target="_blank" rel="noopener">View current file</a>
+                  {% else %}
+                    <span style="font-size:13px;color:#64748b;">Not uploaded yet</span>
+                  {% endif %}
+                  {% if document.upload_allowed %}
+                    <input type="file" name="document_{{ document.key }}" style="display:block;width:100%;margin-top:12px;" />
+                    {% if document.uploaded_url %}<small style="display:block;margin-top:6px;color:#b45309;">Mentor requested a replacement.</small>{% endif %}
+                  {% elif document.uploaded_url %}
+                    <small style="display:block;margin-top:8px;color:#64748b;">Replacement is locked. Your mentor must request a re-upload.</small>
+                  {% endif %}
                 </div>
               {% endfor %}
             </div>
-            <button type="submit" id="dynamicReviewSubmit" style="margin-top:16px;padding:10px 18px;border:0;border-radius:8px;background:#1d4ed8;color:white;font-weight:600;cursor:pointer;">Upload selected documents</button>
+            {% if upload_enabled %}
+              <button type="submit" id="dynamicReviewSubmit" style="margin-top:16px;padding:10px 18px;border:0;border-radius:8px;background:#1d4ed8;color:white;font-weight:600;cursor:pointer;">Upload selected documents</button>
+            {% else %}
+              <p style="margin:14px 0 0;color:#64748b;font-size:13px;">All uploaded documents are locked. You can upload again only if your mentor requests a re-upload.</p>
+            {% endif %}
             <div id="dynamicReviewMessage" role="status" style="margin-top:10px;font-size:13px;"></div>
           {% else %}
             <p style="margin:0;color:#b45309;">No active documents have been configured for this review yet.</p>
@@ -1373,7 +1386,7 @@ body {
               </div>
 
               {% if uploaded_files.ppt %}
-              <div id="ppt-uploaded" class="uploaded-state" {% if team.needs_update_problem %}style="display:none;"{% endif %}>
+              <div id="ppt-uploaded" class="uploaded-state" {% if reupload_allowed %}style="display:none;"{% endif %}>
                 <div class="success-ring"><i class="fas fa-check"></i></div>
                 <h6>File Uploaded</h6>
                 <p>{{ uploaded_files.ppt|slice:"-60:" }}</p>
