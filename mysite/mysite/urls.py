@@ -52,7 +52,7 @@ from allocation.views import (
     # ---------------- Mentor Reviews ----------------
     zero_men, one_men, two_men, three_men,
     zero_review, zero_base, zero_ppt, men_ppt,
-    one_ppt, two_ppt, three_ppt, mentor_review_document,
+    one_ppt, two_ppt, three_ppt, mentor_review_document, mentor_review_document_save,
     zero_ma, one_ma, two_ma, three_ma,
     
     # ---------------- PDF.js Annotation API ----------------
