@@ -3267,21 +3267,30 @@ def mentor_result_view(request):
             return redirect('/login/')
     
     try:
-        # Search by mentor_name in AllocationResult
+        # Search by the exact mentor name first. Avoid a broad first-name
+        # fallback because it can accidentally include another mentor's teams.
         search_name = mentor_info['name']
-        
-        # Get all allocations for this mentor
-        allocations = AllocationResult.objects.filter(mentor_name=search_name)
-        
-        # If no allocations found, try case-insensitive search
-        if not allocations.exists():
-            allocations = AllocationResult.objects.filter(mentor_name__iexact=search_name)
-        
-        # If still no allocations, try contains search
-        if not allocations.exists():
-            allocations = AllocationResult.objects.filter(mentor_name__icontains=search_name.split()[0])  # Search by first name
-        
-        if not allocations.exists():
+        allocation_qs = AllocationResult.objects.filter(
+            mentor_name__iexact=search_name
+        ).order_by("-id")
+
+        # Keep the newest allocation row for each normalized project title.
+        # AllocationResult is legacy data and may contain repeated rows.
+        import re
+        import unicodedata
+        allocations = []
+        seen_titles = set()
+        for allocation in allocation_qs:
+            title_key = " ".join(re.sub(
+                r"[^\\w]+", " ",
+                unicodedata.normalize("NFKC", str(allocation.team_name or "")).casefold()
+            ).split())
+            if not title_key or title_key in seen_titles:
+                continue
+            seen_titles.add(title_key)
+            allocations.append(allocation)
+
+        if not allocations:
             return render(request, "mentor/mentor_result.html", {
                 "allocations": [],
                 "error": "No teams assigned to you yet.",
@@ -3290,16 +3299,20 @@ def mentor_result_view(request):
                 "avg_similarity": 0,
                 "active_count": 0
             })
-        
-        # Calculate statistics
-        unique_domains = list(allocations.values_list('team_domain', flat=True).distinct())
-        avg_similarity = allocations.aggregate(Avg('similarity_score'))['similarity_score__avg'] or 0
-        
+
+        unique_domains = sorted({
+            allocation.team_domain for allocation in allocations
+            if allocation.team_domain
+        })
+        avg_similarity = sum(
+            float(allocation.similarity_score or 0) for allocation in allocations
+        ) / len(allocations)
+
         context = {
             "allocations": allocations,
             "unique_domains": unique_domains,
             "avg_similarity": round(avg_similarity, 1),
-            "active_count": allocations.count(),
+            "active_count": len(allocations),
             "mentor": mentor_info,
             "error": None
         }
