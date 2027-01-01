@@ -52,7 +52,7 @@ from allocation.views import (
     # ---------------- Mentor Reviews ----------------
     zero_men, one_men, two_men, three_men,
     zero_review, zero_base, zero_ppt, men_ppt,
-    one_ppt, two_ppt, three_ppt,
+    one_ppt, two_ppt, three_ppt, mentor_review_document,
     zero_ma, one_ma, two_ma, three_ma,
     
     # ---------------- PDF.js Annotation API ----------------
@@ -181,6 +181,8 @@ urlpatterns = [
     path("mentor/zero-review/zero_ppt/", zero_ppt, name="zero_ppt"),
     path("mentor/zero-review/zero_base/", zero_base, name="zero_base"),
     path("mentor/zero-review/men_ppt/", men_ppt, name="men_ppt"),
+
+    path("mentor/review-document/<str:review_stage>/<str:team_name>/<str:document_key>/", mentor_review_document, name="mentor_review_document"),
 
     # First, Second, Third Review PPT pages
     path("mentor/one-review/one_ppt/", one_ppt, name="one_ppt"),
