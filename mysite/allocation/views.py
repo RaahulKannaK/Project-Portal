@@ -4111,6 +4111,60 @@ def zero_base(request):
         },
     )
 
+
+def mentor_review_document(request, review_stage, team_name, document_key):
+    """Open an uploaded review PDF inside the portal, not as a raw Cloudinary link."""
+    mentor_name = request.session.get("mentor_name")
+    username = request.session.get("username")
+    if not mentor_name:
+        return redirect("login")
+
+    stage_map = {
+        "zero": "zeroth-review",
+        "one": "first-review",
+        "two": "second-review",
+        "three": "third-review",
+    }
+    if review_stage not in stage_map:
+        raise Http404("Invalid review stage")
+
+    # A mentor may view only a team currently allocated to that mentor.
+    allocation = AllocationResult.objects.filter(
+        mentor_name=mentor_name,
+        team_name=team_name,
+    ).first()
+    if not allocation:
+        raise Http404("This team is not assigned to your account")
+
+    project_file = ProjectFile.objects.filter(
+        team_name=team_name,
+        review_type=review_stage,
+        file_type=document_key,
+    ).order_by("-uploaded_at", "-id").first()
+    if not project_file or not project_file.cloudinary_url:
+        raise Http404("The requested review document was not found")
+
+    file_url = project_file.cloudinary_url
+    is_pdf = ".pdf" in file_url.lower().split("?")[0]
+    return render(request, "mentor/review_men/men_doc/review_document_viewer.html", {
+        "mentor_name": mentor_name,
+        "username": username,
+        "team_name": team_name,
+        "review_stage": stage_map[review_stage],
+        "document_key": document_key,
+        "document_name": document_key.replace("-", " ").replace("_", " ").title(),
+        "file_url": file_url,
+        "is_pdf": is_pdf,
+        "back_url": {
+            "zero": "zero_men",
+            "one": "one_men",
+            "two": "two_men",
+            "three": "three_men",
+        }[review_stage],
+    })
+
+
+
 def zero_ppt(request):
     print("\n🟢 zero_ppt CALLED")
 
