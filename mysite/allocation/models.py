@@ -335,7 +335,7 @@ class ProjectFile(models.Model):
 
     team_name = models.CharField(max_length=200)  # just team name, no FK
     review_type = models.CharField(max_length=20)  # e.g., "zero"
-    file_type = models.CharField(max_length=20)    # e.g., "ppt", "pdf", "abstract"
+    file_type = models.CharField(max_length=120)   # coordinator-defined review document key
     cloudinary_url = models.URLField()             # Cloudinary URL
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
