@@ -5303,6 +5303,37 @@ def student_review_pdf(request, review_stage, document_key):
     return response
 
 
+
+def _attach_legacy_highlighted_pdfs(documents, highlighted_pdfs):
+    """Bridge original ProjectRemarks file labels to dynamic document keys."""
+    if not documents or not highlighted_pdfs:
+        return documents
+    def norm(value):
+        return "".join(ch for ch in str(value or "").lower() if ch.isalnum())
+    for document in documents:
+        candidates = [document.get("key", ""), document.get("name", "")]
+        for candidate in candidates:
+            candidate_norm = norm(candidate)
+            for old_key, info in highlighted_pdfs.items():
+                old_norm = norm(old_key)
+                if candidate_norm and (candidate_norm == old_norm or
+                                       candidate_norm in old_norm or old_norm in candidate_norm):
+                    if isinstance(info, dict) and info.get("url"):
+                        document["highlighted_direct_url"] = info["url"]
+                        document["highlighted_preview_url"] = info["url"]
+                    break
+            if document.get("highlighted_direct_url"):
+                break
+    annotated = [v for v in highlighted_pdfs.values()
+                 if isinstance(v, dict) and v.get("url")]
+    uploaded = [d for d in documents if d.get("uploaded_url")]
+    unresolved = [d for d in uploaded if not d.get("highlighted_direct_url")]
+    if len(annotated) == 1 and len(uploaded) == 1 and len(unresolved) == 1:
+        unresolved[0]["highlighted_direct_url"] = annotated[0]["url"]
+        unresolved[0]["highlighted_preview_url"] = annotated[0]["url"]
+    return documents
+
+
 def _dynamic_student_review_upload(request, team_title, stage_slug, review_type, team=None):
     stage = ReviewStage.objects.filter(slug=stage_slug, is_active=True).first()
     requirements = list(ReviewDocumentRequirement.objects.filter(
@@ -5762,6 +5793,9 @@ def one_ma1(request):
         }
     
     print("DEBUG: Highlighted files fetched →", highlighted_pdfs)
+    dynamic_review_documents = _attach_legacy_highlighted_pdfs(
+        dynamic_review_documents, highlighted_pdfs
+    )
 
     # ---------------------------
     # 8️⃣ Final Render
