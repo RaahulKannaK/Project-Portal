@@ -3433,6 +3433,17 @@ def _mentor_review_hub(request, template_name):
     ).order_by("-id")
     allocated_teams = []
     seen_team_titles = set()
+    stage_slug = {
+        "mentor/review_men/zero_men.html": "zeroth-review",
+        "mentor/review_men/1_men.html": "first-review",
+        "mentor/review_men/2_men.html": "second-review",
+        "mentor/review_men/3_men.html": "third-review",
+    }.get(template_name)
+    review_stage = ReviewStage.objects.filter(slug=stage_slug, is_active=True).first() if stage_slug else None
+    requirements = list(
+        ReviewDocumentRequirement.objects.filter(stage=review_stage, is_active=True).order_by("order", "id")
+    ) if review_stage else []
+
     for allocation in allocations:
         import re
         import unicodedata
@@ -3449,16 +3460,31 @@ def _mentor_review_hub(request, template_name):
             name.strip() for name in (team.member_names or "").split(",")
             if name.strip()
         ] if team else []
+        uploaded = {
+            item.file_type: item
+            for item in ProjectFile.objects.filter(team_name=allocation.team_name, review_type={
+                "zeroth-review": "zero", "first-review": "one",
+                "second-review": "two", "third-review": "three",
+            }.get(stage_slug, "one"))
+        }
+        documents = [{
+            "name": requirement.name,
+            "key": requirement.key,
+            "required": requirement.is_required,
+            "file": uploaded.get(requirement.key),
+        } for requirement in requirements]
         allocated_teams.append({
             "team_name": allocation.team_name,
             "team_members": members,
             "team_domain": (team.domain if team else allocation.team_domain) or "",
+            "review_documents": documents,
         })
     return render(request, template_name, {
         "mentor_name": mentor_name,
         "username": username,
         "allocated_teams": allocated_teams,
         "team_count": len(allocated_teams),
+        "review_stage": review_stage,
         # Backward-compatible context for older template fragments.
         "team_name": allocated_teams[0]["team_name"] if len(allocated_teams) == 1 else None,
         "team_members": allocated_teams[0]["team_members"] if len(allocated_teams) == 1 else [],
