@@ -5441,10 +5441,10 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type,
         saved_annotated = None
         if current_file:
             legacy_stage_codes = {
-                "zero": ("zero", "zeroth"),
-                "one": ("one", "first"),
-                "two": ("two", "second"),
-                "three": ("three", "third"),
+                "zero": ("zero", "zeroth", "zeroth-review", "review0", "0"),
+                "one": ("one", "first", "first-review", "review1", "1"),
+                "two": ("two", "second", "second-review", "review2", "2"),
+                "three": ("three", "third", "third-review", "review3", "3"),
             }
             saved_reviews = list(ProjectRemarks.objects.filter(
                 team_name=team_title,
@@ -5460,7 +5460,11 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type,
                     (item for item in saved_reviews if item.file_type == req.key),
                     None,
                 )
-            if saved_annotated is None and len(saved_reviews) == 1:
+            # The original reviewer did not always populate original_file and
+            # used short file labels ("ppt"/"report"). If only one source file
+            # is uploaded for this team/stage, the newest saved annotated PDF
+            # is unambiguous even when older duplicate ProjectRemarks rows exist.
+            if saved_annotated is None and len(existing) == 1 and saved_reviews:
                 saved_annotated = saved_reviews[0]
         documents.append({
             "name": req.name,
