@@ -1697,10 +1697,10 @@ async function loadViewer() {
     return;
   }
 
-  // The original mentor workflow saves a flattened annotated PDF in
-  // Cloudinary. Embed it directly in this panel using the browser PDF viewer;
-  // this avoids PDF.js CORS/range-fetch failures and preserves the real marks.
-  if (directHighlightedUrl) {
+  // Use the annotated PDF only in the Mentor Reviewed view. The URL is
+  // keyed by the currently selected dynamic document (not a global variable).
+  const directHighlightedUrl = highlightedDirectPdfs[currentFileType] || '';
+  if (currentVersion === 'highlighted' && directHighlightedUrl) {
     pdfViewer.innerHTML = `
       <iframe
         src="${directHighlightedUrl}"
