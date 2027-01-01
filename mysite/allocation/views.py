@@ -5238,16 +5238,29 @@ def student_review_pdf(request, review_stage, document_key):
     if not project_file or not project_file.cloudinary_url:
         raise Http404("Review document not found")
 
-    # The original reviewer workflow stores a flattened, highlighted PDF in
-    # ProjectRemarks. Prefer that exact file for the student's Mentor Reviewed
-    # view; otherwise the client draws ReviewDocumentRemark coordinates.
+    # Match the original student implementation: fetch annotated PDFs by
+    # team and stage, then resolve by ProjectFile relation or legacy file_type.
+    # Older saved rows may have no original_file FK.
     source_url = project_file.cloudinary_url
     if request.GET.get("version") == "highlighted":
-        saved_review = ProjectRemarks.objects.filter(
+        saved_reviews = list(ProjectRemarks.objects.filter(
             team_name=team.project_title,
             review_type=stage_codes[review_stage],
-            original_file=project_file,
-        ).order_by("-updated_at", "-id").first()
+        ).select_related("original_file").order_by("-updated_at", "-id"))
+        saved_review = next(
+            (item for item in saved_reviews
+             if item.original_file_id and item.original_file_id == project_file.id),
+            None,
+        )
+        if saved_review is None:
+            saved_review = next(
+                (item for item in saved_reviews if item.file_type == document_key),
+                None,
+            )
+        # Legacy records sometimes used a generic file_type such as "ppt".
+        # Use a sole saved row only when there is no ambiguity.
+        if saved_review is None and len(saved_reviews) == 1:
+            saved_review = saved_reviews[0]
         if saved_review and saved_review.cloudinary_url:
             source_url = saved_review.cloudinary_url
 
@@ -5386,14 +5399,26 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type,
                 "created_at": item.created_at,
                 "mentor_name": item.mentor_name,
             })
-        saved_annotated = (
-            ProjectRemarks.objects.filter(
+        # Backwards-compatible with the original student page: older
+        # ProjectRemarks rows may not have an original_file foreign key.
+        saved_annotated = None
+        if current_file:
+            saved_reviews = list(ProjectRemarks.objects.filter(
                 team_name=team_title,
                 review_type=review_type,
-                original_file=current_file,
-            ).order_by("-updated_at", "-id").first()
-            if current_file else None
-        )
+            ).select_related("original_file").order_by("-updated_at", "-id"))
+            saved_annotated = next(
+                (item for item in saved_reviews
+                 if item.original_file_id and item.original_file_id == current_file.id),
+                None,
+            )
+            if saved_annotated is None:
+                saved_annotated = next(
+                    (item for item in saved_reviews if item.file_type == req.key),
+                    None,
+                )
+            if saved_annotated is None and len(saved_reviews) == 1:
+                saved_annotated = saved_reviews[0]
         documents.append({
             "name": req.name,
             "key": req.key,
