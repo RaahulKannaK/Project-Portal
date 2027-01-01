@@ -5,6 +5,7 @@ from django.shortcuts import render,get_object_or_404, redirect # type: ignore
 from django.contrib import messages # type: ignore
 from django.contrib.auth import logout # type: ignore
 from django.http import JsonResponse # type: ignore
+from .models import ReviewDocumentRemark
 from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login,ImportJob,ReviewStage,ReviewDocumentRequirement
 from django.conf import settings # type: ignore
 from .train import allocate_mentors_ml
@@ -4135,16 +4136,38 @@ def mentor_review_document(request, review_stage, team_name, document_key):
 
     file_url = project_file.cloudinary_url
     is_pdf = ".pdf" in file_url.lower().split("?")[0]
+    saved_remarks = []
+    if is_pdf:
+        for item in ReviewDocumentRemark.objects.filter(
+            team_name=team_name,
+            mentor_name=mentor_name,
+            review_stage=review_stage,
+            document_key=document_key,
+        ).order_by("id"):
+            try:
+                parsed_coordinates = json.loads(item.coordinates or "{}")
+            except (TypeError, ValueError):
+                parsed_coordinates = {}
+            saved_remarks.append({
+                "heading": item.heading,
+                "remark": item.remark,
+                "color": item.color,
+                "parsed_coordinates": parsed_coordinates,
+                "created_at": item.created_at,
+            })
     return render(request, "mentor/review_men/men_doc/review_document_viewer.html", {
         "mentor_name": mentor_name,
         "username": username,
         "team_name": team_name,
         "review_stage": stage_map[review_stage],
         "review_stage_code": review_stage,
+        "review_stage_label": stage_map[review_stage].replace("-", " ").title(),
         "document_key": document_key,
         "document_name": document_key.replace("-", " ").replace("_", " ").title(),
+        "pdf_url": file_url,
         "file_url": file_url,
         "is_pdf": is_pdf,
+        "saved_remarks": saved_remarks,
         "back_url": {
             "zero": "zero_men",
             "one": "one_men",
@@ -4152,6 +4175,71 @@ def mentor_review_document(request, review_stage, team_name, document_key):
             "three": "three_men",
         }[review_stage],
     })
+
+
+@csrf_exempt
+@require_POST
+def mentor_review_document_save(request, review_stage, team_name, document_key):
+    """Persist original-style PDF highlights for a specific dynamic review document."""
+    mentor_name = request.session.get("mentor_name")
+    if not mentor_name:
+        return JsonResponse({"status": "fail", "message": "Mentor login required"}, status=401)
+    if review_stage not in {"zero", "one", "two", "three"}:
+        return JsonResponse({"status": "fail", "message": "Invalid review stage"}, status=400)
+    if not AllocationResult.objects.filter(mentor_name=mentor_name, team_name=team_name).exists():
+        return JsonResponse({"status": "fail", "message": "This team is not assigned to your account"}, status=403)
+    if not ProjectFile.objects.filter(
+        team_name=team_name, review_type=review_stage, file_type=document_key
+    ).exists():
+        return JsonResponse({"status": "fail", "message": "Review document not found"}, status=404)
+    try:
+        data = json.loads(request.body or "{}")
+        remarks = data.get("remarks", [])
+        deleted = data.get("deleted", [])
+        if not isinstance(remarks, list) or not isinstance(deleted, list):
+            raise ValueError("Invalid annotation payload")
+        deleted_count = 0
+        for heading in deleted:
+            heading = str(heading or "").strip()
+            if heading:
+                deleted_count += ReviewDocumentRemark.objects.filter(
+                    team_name=team_name, mentor_name=mentor_name,
+                    review_stage=review_stage, document_key=document_key,
+                    heading=heading,
+                ).delete()[0]
+        inserted = updated = 0
+        for item in remarks:
+            heading = str(item.get("heading") or "").strip()
+            remark = str(item.get("remark") or "").strip()
+            if not heading or not remark:
+                continue
+            coordinates = item.get("coordinates") or {}
+            if not isinstance(coordinates, (dict, list)):
+                coordinates = {}
+            obj, created = ReviewDocumentRemark.objects.update_or_create(
+                team_name=team_name,
+                mentor_name=mentor_name,
+                review_stage=review_stage,
+                document_key=document_key,
+                heading=heading,
+                defaults={
+                    "remark": remark,
+                    "color": str(item.get("color") or "#ffe066")[:20],
+                    "coordinates": json.dumps(coordinates),
+                },
+            )
+            inserted += int(created)
+            updated += int(not created)
+        return JsonResponse({
+            "status": "success", "inserted": inserted,
+            "updated": updated, "deleted": deleted_count,
+        })
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        return JsonResponse({"status": "fail", "message": str(exc)}, status=400)
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        return JsonResponse({"status": "fail", "message": "Could not save review annotations"}, status=500)
 
 
 
