@@ -5470,7 +5470,14 @@ def zero_ma1(request):
     ).select_related('original_file')
     
     for remark_file in remarks_files_qs:
-        file_type = remark_file.file_type
+        # Prefer the linked original ProjectFile key. Older rows may store
+        # legacy labels such as "ppt", while the dynamic student tabs use
+        # the coordinator requirement key (for example "coding-report").
+        file_type = (
+            remark_file.original_file.file_type
+            if remark_file.original_file_id and remark_file.original_file
+            else remark_file.file_type
+        )
         highlighted_pdfs[file_type] = {
             "url": remark_file.cloudinary_url,
             "mentor_name": remark_file.mentor_name,
@@ -5612,7 +5619,14 @@ def one_ma1(request):
     ).select_related('original_file')
     
     for remark_file in remarks_files_qs:
-        file_type = remark_file.file_type
+        # Prefer the linked original ProjectFile key. Older rows may store
+        # legacy labels such as "ppt", while the dynamic student tabs use
+        # the coordinator requirement key (for example "coding-report").
+        file_type = (
+            remark_file.original_file.file_type
+            if remark_file.original_file_id and remark_file.original_file
+            else remark_file.file_type
+        )
         highlighted_pdfs[file_type] = {
             "url": remark_file.cloudinary_url,
             "mentor_name": remark_file.mentor_name,
@@ -5751,7 +5765,14 @@ def two_ma1(request):
     ).select_related('original_file')
     
     for remark_file in remarks_files_qs:
-        file_type = remark_file.file_type
+        # Prefer the linked original ProjectFile key. Older rows may store
+        # legacy labels such as "ppt", while the dynamic student tabs use
+        # the coordinator requirement key (for example "coding-report").
+        file_type = (
+            remark_file.original_file.file_type
+            if remark_file.original_file_id and remark_file.original_file
+            else remark_file.file_type
+        )
         highlighted_pdfs[file_type] = {
             "url": remark_file.cloudinary_url,
             "mentor_name": remark_file.mentor_name,
@@ -5890,7 +5911,14 @@ def three_ma1(request):
     ).select_related('original_file')
     
     for remark_file in remarks_files_qs:
-        file_type = remark_file.file_type
+        # Prefer the linked original ProjectFile key. Older rows may store
+        # legacy labels such as "ppt", while the dynamic student tabs use
+        # the coordinator requirement key (for example "coding-report").
+        file_type = (
+            remark_file.original_file.file_type
+            if remark_file.original_file_id and remark_file.original_file
+            else remark_file.file_type
+        )
         highlighted_pdfs[file_type] = {
             "url": remark_file.cloudinary_url,
             "mentor_name": remark_file.mentor_name,
