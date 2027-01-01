@@ -3715,31 +3715,42 @@ def zero_review(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def save_annotation(request):
-    """
-    Save a single annotation (highlight or comment) to the database.
-    Expects JSON body with annotation data.
-    """
+    """Save a PDF highlight against the exact team, review stage and document."""
     try:
         data = json.loads(request.body)
         mentor_name = request.session.get("mentor_name")
-        
-        allocation = AllocationResult.objects.filter(mentor_name=mentor_name).first()
-        if not allocation:
-            return JsonResponse({"status": "fail", "message": "No allocation found"}, status=404)
+        if not mentor_name:
+            return JsonResponse({"status": "fail", "message": "Mentor login required"}, status=401)
 
-        team_name = allocation.team_name
-        project_file = ProjectFile.objects.filter(
-            team_name=team_name,
-            file_type=data.get("doc_type", "abstract")
-        ).first()
+        team_name = data.get("team_name")
+        review_stage = data.get("review_stage")
+        doc_type = data.get("doc_type", "abstract")
+
+        if team_name and review_stage:
+            if review_stage not in {"zero", "one", "two", "three"}:
+                return JsonResponse({"status": "fail", "message": "Invalid review stage"}, status=400)
+            allocation = AllocationResult.objects.filter(
+                mentor_name=mentor_name, team_name=team_name
+            ).first()
+            if not allocation:
+                return JsonResponse({"status": "fail", "message": "Team is not assigned to this mentor"}, status=403)
+            project_file = ProjectFile.objects.filter(
+                team_name=team_name, review_type=review_stage, file_type=doc_type
+            ).order_by("-uploaded_at", "-id").first()
+        else:
+            allocation = AllocationResult.objects.filter(mentor_name=mentor_name).first()
+            if not allocation:
+                return JsonResponse({"status": "fail", "message": "No allocation found"}, status=404)
+            project_file = ProjectFile.objects.filter(
+                team_name=allocation.team_name, file_type=doc_type
+            ).order_by("-uploaded_at", "-id").first()
 
         if not project_file:
             return JsonResponse({"status": "fail", "message": "Project file not found"}, status=404)
 
-        # Create the annotation
         annotation = Annotation.objects.create(
             team=project_file,
-            page_number=data.get("page", 1),
+            page_number=max(1, int(data.get("page", 1))),
             annotation_type=data.get("annotation_type", "highlight"),
             x=float(data.get("x", 0)),
             y=float(data.get("y", 0)),
@@ -3748,74 +3759,52 @@ def save_annotation(request):
             color=data.get("color", "#FFFF00"),
             selected_text=data.get("selected_text", ""),
             comment=data.get("comment", ""),
-            mentor=mentor_name
+            mentor=mentor_name,
         )
-
-        return JsonResponse({
-            "status": "success",
-            "annotation_id": annotation.id,
-            "message": "Annotation saved"
-        })
-
+        return JsonResponse({"status": "success", "annotation_id": annotation.id, "message": "Annotation saved"})
+    except (TypeError, ValueError, json.JSONDecodeError) as e:
+        return JsonResponse({"status": "fail", "message": str(e)}, status=400)
     except Exception as e:
         import traceback
         traceback.print_exc()
         return JsonResponse({"status": "fail", "message": str(e)}, status=500)
 
 
-# ─────────────────────────────────────────────
-# NEW: API - Get Annotations
-# ─────────────────────────────────────────────
 def get_annotations(request):
-    """
-    Get all annotations for a specific document and mentor.
-    Query params: doc_type (abstract/pdf), team_name
-    """
+    """Return annotations for the exact allocated team/review/document."""
     mentor_name = request.session.get("mentor_name")
+    if not mentor_name:
+        return JsonResponse({"status": "fail", "message": "Mentor login required"}, status=401)
     doc_type = request.GET.get("doc_type", "abstract")
     team_name = request.GET.get("team_name")
+    review_stage = request.GET.get("review_stage")
 
-    if not team_name:
+    if team_name and review_stage:
+        if review_stage not in {"zero", "one", "two", "three"}:
+            return JsonResponse({"status": "fail", "message": "Invalid review stage"}, status=400)
+        if not AllocationResult.objects.filter(mentor_name=mentor_name, team_name=team_name).exists():
+            return JsonResponse({"status": "fail", "message": "Team is not assigned to this mentor"}, status=403)
+        project_file = ProjectFile.objects.filter(
+            team_name=team_name, review_type=review_stage, file_type=doc_type
+        ).order_by("-uploaded_at", "-id").first()
+    else:
         allocation = AllocationResult.objects.filter(mentor_name=mentor_name).first()
         if not allocation:
             return JsonResponse({"status": "fail", "message": "No allocation"}, status=404)
-        team_name = allocation.team_name
-
-    project_file = ProjectFile.objects.filter(
-        team_name=team_name,
-        file_type=doc_type
-    ).first()
+        project_file = ProjectFile.objects.filter(
+            team_name=allocation.team_name, file_type=doc_type
+        ).order_by("-uploaded_at", "-id").first()
 
     if not project_file:
-        return JsonResponse({"annotations": []})
-
-    annotations = Annotation.objects.filter(
-        team=project_file,
-        mentor=mentor_name
-    ).order_by('page_number', 'created_at')
-
-    data = []
-    for ann in annotations:
-        data.append({
-            "id": ann.id,
-            "page": ann.page_number,
-            "annotation_type": ann.annotation_type,
-            "x": ann.x,
-            "y": ann.y,
-            "width": ann.width,
-            "height": ann.height,
-            "color": ann.color,
-            "selected_text": ann.selected_text,
-            "comment": ann.comment,
-            "mentor": ann.mentor,
-            "created_at": ann.created_at.isoformat()
-        })
-
-    return JsonResponse({
-        "status": "success",
-        "annotations": data,
-        "count": len(data)
-    })
+        return JsonResponse({"status": "success", "annotations": [], "count": 0})
+    annotations = Annotation.objects.filter(team=project_file, mentor=mentor_name).order_by("page_number", "created_at")
+    data = [{
+        "id": ann.id, "page": ann.page_number, "annotation_type": ann.annotation_type,
+        "x": ann.x, "y": ann.y, "width": ann.width, "height": ann.height,
+        "color": ann.color, "selected_text": ann.selected_text, "comment": ann.comment,
+        "mentor": ann.mentor, "created_at": ann.created_at.isoformat()
+    } for ann in annotations]
+    return JsonResponse({"status": "success", "annotations": data, "count": len(data)})
 
 
 # ─────────────────────────────────────────────
