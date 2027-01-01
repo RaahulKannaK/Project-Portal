@@ -1677,35 +1677,80 @@ async function rerenderPDF() {
 async function loadViewer() {
   const originalUrl = fileUrls[currentFileType] || '';
   const highlightedUrl = highlightedPdfs[currentFileType] || '';
-  const url = currentVersion === 'highlighted' ? highlightedUrl : originalUrl;
 
-  if(!url) {
-    const message = currentVersion === 'highlighted'
-      ? 'The mentor-reviewed PDF is not available yet. Your mentor may have saved remarks without publishing an annotated PDF.'
-      : 'No file uploaded for this category.';
-    pdfViewer.innerHTML = `
-      <div class="no-file-message" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px;text-align:center;padding:30px;">
-        <i class="fas ${currentVersion === 'highlighted' ? 'fa-highlighter' : 'fa-file-circle-exclamation'}" style="font-size:42px;margin-bottom:16px;color:var(--primary);"></i>
-        <strong style="margin-bottom:8px;">${currentVersion === 'highlighted' ? 'Mentor Reviewed PDF' : 'Original Document'}</strong>
-        <span>${message}</span>
-        ${currentVersion === 'highlighted' && originalUrl ? '<button type="button" class="btn-primary-custom" style="margin-top:18px;" onclick="switchVersion(\\'original\\')">View Original Document</button>' : ''}
-      </div>`;
+  // Prefer the mentor's published annotated PDF. If none was generated,
+  // render the original PDF and draw the saved mentor highlights on top.
+  const useSavedHighlightedPdf = currentVersion === 'highlighted' && !!highlightedUrl;
+  const url = useSavedHighlightedPdf ? highlightedUrl : originalUrl;
+
+  if (!url) {
+    pdfViewer.innerHTML = '<div class="no-file-message"><i class="fas fa-exclamation-circle"></i> No document is available for this category.</div>';
     return;
   }
 
   const cleanUrl = url.toLowerCase().split('?')[0];
   const isPdf = cleanUrl.endsWith('.pdf');
-  const label = documentNames[currentFileType] || 'Review document';
-  if (isPdf) {
-    pdfViewer.innerHTML = `<iframe src="${url}" title="${escapeHtml(label)}" style="width:100%;height:100%;min-height:620px;border:0;border-radius:10px;"></iframe>`;
-  } else {
+
+  if (!isPdf) {
+    const label = documentNames[currentFileType] || 'Review document';
     pdfViewer.innerHTML = `
-      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;min-height:420px;">
-        <i class="fas fa-file-alt" style="font-size:64px;color:var(--primary);margin-bottom:20px;"></i>
-        <p style="margin-bottom:20px;color:#6b7280;">Preview is not available for this file type.</p>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px;text-align:center;padding:30px;">
+        <i class="fas fa-file-alt" style="font-size:56px;color:var(--primary);margin-bottom:18px;"></i>
+        <p style="margin-bottom:18px;color:#6b7280;">This file type cannot be previewed as a PDF.</p>
         <a href="${url}" target="_blank" rel="noopener" class="btn-primary-custom" style="text-decoration:none;">
           <i class="fas fa-external-link-alt me-2"></i> Open ${escapeHtml(label)}
         </a>
+      </div>`;
+    return;
+  }
+
+  pdfViewer.innerHTML = `
+    <div id="pdfContainer">
+      <div class="pdf-toolbar">
+        <button onclick="zoomOut()" title="Zoom Out (Ctrl -)"><i class="fas fa-minus"></i></button>
+        <button onclick="zoomIn()" title="Zoom In (Ctrl +)"><i class="fas fa-plus"></i></button>
+        <button onclick="fitWidth()" title="Fit Width"><i class="fas fa-arrows-alt-h"></i></button>
+        <button onclick="resetZoom()" title="Reset Zoom"><i class="fas fa-compress"></i></button>
+        <span class="zoom-level" id="zoomLevel">${Math.round(scale * 100)}%</span>
+        <div style="flex:1;"></div>
+        <span style="color:#666;font-size:13px;">
+          <i class="fas fa-highlighter me-1"></i>
+          ${currentVersion === 'highlighted' ? (useSavedHighlightedPdf ? 'Mentor annotated PDF' : 'Mentor highlights and remarks') : 'Original document'}
+        </span>
+      </div>
+      <div id="pdfPages" style="display:flex;flex-direction:column;align-items:center;width:100%;"></div>
+      <div class="page-nav">
+        <button onclick="prevPage()" title="Previous page"><i class="fas fa-chevron-left"></i></button>
+        <span>Page <span id="currentPage">1</span> of <span id="totalPages">-</span></span>
+        <button onclick="nextPage()" title="Next page"><i class="fas fa-chevron-right"></i></button>
+      </div>
+    </div>`;
+
+  try {
+    const loadingTask = pdfjsLib.getDocument({ url: url });
+    pdfDoc = await loadingTask.promise;
+    totalPages = pdfDoc.numPages;
+    document.getElementById('totalPages').textContent = totalPages;
+
+    const pagesContainer = document.getElementById('pdfPages');
+    renderedPages.clear();
+
+    for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
+      await renderPage(pageNumber, pagesContainer);
+    }
+
+    // If the mentor's published annotated PDF is unavailable, use the
+    // saved normalized coordinates so students can still see every highlight.
+    if (currentVersion === 'highlighted' && !useSavedHighlightedPdf) {
+      drawHighlights();
+    }
+  } catch (error) {
+    console.error('Student review PDF load error:', error);
+    pdfViewer.innerHTML = `
+      <div class="no-file-message" style="padding:28px;text-align:center;">
+        <i class="fas fa-exclamation-triangle" style="font-size:38px;margin-bottom:12px;"></i>
+        <p>Unable to display this PDF. Please try opening the document again.</p>
+        <a href="${url}" target="_blank" rel="noopener">Open PDF in a new tab</a>
       </div>`;
   }
 }
