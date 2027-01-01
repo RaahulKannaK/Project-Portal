@@ -370,7 +370,7 @@
                       {% if document.key == "ppt" %}
                       <a class="glass-button" href="{% url 'zero_ppt' %}?team_name={{ team.team_name|urlencode }}" style="margin:4px;">{{ document.name }} <i class="fas fa-highlighter ms-1"></i></a>
                     {% else %}
-                      <a class="glass-button" href="{{ document.file.cloudinary_url }}" target="_blank" rel="noopener" style="margin:4px;">{{ document.name }}</a>
+                      <a class="glass-button" href="{% url 'mentor_review_document' review_stage='zero' team_name=team.team_name document_key=document.key %}" style="margin:4px;">{{ document.name }} <i class="fas fa-file-pdf ms-1"></i></a>
                     {% endif %}
                     {% else %}
                       <span style="display:inline-block;margin:4px;padding:8px 12px;border-radius:8px;background:rgba(148,163,184,.15);font-size:13px;">{{ document.name }} · Not uploaded</span>
