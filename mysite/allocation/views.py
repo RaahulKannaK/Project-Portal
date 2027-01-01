@@ -5251,17 +5251,23 @@ def student_review_pdf(request, review_stage, document_key):
         remote.close()
         raise Http404("The selected document is not a PDF")
 
-    response = StreamingHttpResponse(
-        iter(lambda: remote.read(64 * 1024), b""),
-        content_type="application/pdf",
-    )
+    def stream_pdf():
+        try:
+            while True:
+                chunk = remote.read(64 * 1024)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            remote.close()
+
+    response = StreamingHttpResponse(stream_pdf(), content_type="application/pdf")
     content_length = remote.headers.get("Content-Length")
     if content_length:
         response["Content-Length"] = content_length
     response["Content-Disposition"] = 'inline; filename="review-document.pdf"'
     response["Cache-Control"] = "private, max-age=300"
     response["X-Content-Type-Options"] = "nosniff"
-    response.close = lambda: (remote.close(), StreamingHttpResponse.close(response))[1]
     return response
 
 
