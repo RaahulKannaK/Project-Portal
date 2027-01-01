@@ -4,7 +4,8 @@ from django.urls import reverse
 from django.shortcuts import render,get_object_or_404, redirect # type: ignore
 from django.contrib import messages # type: ignore
 from django.contrib.auth import logout # type: ignore
-from django.http import JsonResponse # type: ignore
+from django.http import JsonResponse, StreamingHttpResponse, Http404 # type: ignore
+from urllib.request import Request as URLRequest, urlopen
 from .models import ReviewDocumentRemark
 from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login,ImportJob,ReviewStage,ReviewDocumentRequirement,ProjectFile
 from django.conf import settings # type: ignore
@@ -5209,6 +5210,61 @@ from .models import Team, ProjectFile, ZerothReviewRemark, ProjectRemarks
 
 
 # Dynamic review uploads shared by all student review stages.
+
+def student_review_pdf(request, review_stage, document_key):
+    """Same-origin PDF stream for PDF.js, avoiding Cloudinary browser CORS restrictions."""
+    student_name = request.session.get("student_name")
+    if not student_name:
+        return redirect("login")
+
+    stage_codes = {
+        "zero": "zero",
+        "one": "one",
+        "two": "two",
+        "three": "three",
+    }
+    if review_stage not in stage_codes:
+        raise Http404("Invalid review stage")
+
+    team = Team.objects.filter(member_names__icontains=student_name).first()
+    if not team:
+        raise Http404("Student team not found")
+
+    project_file = ProjectFile.objects.filter(
+        team_name=team.project_title,
+        review_type=stage_codes[review_stage],
+        file_type=document_key,
+    ).order_by("-uploaded_at", "-id").first()
+    if not project_file or not project_file.cloudinary_url:
+        raise Http404("Review document not found")
+
+    try:
+        remote = urlopen(URLRequest(
+            project_file.cloudinary_url,
+            headers={"User-Agent": "ProjectPortal-PDF-Viewer/1.0"}
+        ), timeout=25)
+    except Exception:
+        raise Http404("The stored PDF could not be retrieved")
+
+    content_type = remote.headers.get("Content-Type", "application/pdf")
+    if "pdf" not in content_type.lower() and not project_file.cloudinary_url.lower().split("?")[0].endswith(".pdf"):
+        remote.close()
+        raise Http404("The selected document is not a PDF")
+
+    response = StreamingHttpResponse(
+        iter(lambda: remote.read(64 * 1024), b""),
+        content_type="application/pdf",
+    )
+    content_length = remote.headers.get("Content-Length")
+    if content_length:
+        response["Content-Length"] = content_length
+    response["Content-Disposition"] = 'inline; filename="review-document.pdf"'
+    response["Cache-Control"] = "private, max-age=300"
+    response["X-Content-Type-Options"] = "nosniff"
+    response.close = lambda: (remote.close(), StreamingHttpResponse.close(response))[1]
+    return response
+
+
 def _dynamic_student_review_upload(request, team_title, stage_slug, review_type, team=None):
     stage = ReviewStage.objects.filter(slug=stage_slug, is_active=True).first()
     requirements = list(ReviewDocumentRequirement.objects.filter(
@@ -5317,6 +5373,7 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type,
             "required": req.is_required,
             "allowed_extensions": req.allowed_extensions,
             "uploaded_url": getattr(current_file, "cloudinary_url", ""),
+            "preview_url": reverse("student_review_pdf", kwargs={"review_stage": review_type, "document_key": req.key}) if current_file and current_file.cloudinary_url else "",
             "upload_allowed": not current_file or reupload_allowed,
             "reupload_requested": reupload_allowed,
             "remarks": remarks,
