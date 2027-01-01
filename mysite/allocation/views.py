@@ -5,7 +5,7 @@ from django.shortcuts import render,get_object_or_404, redirect # type: ignore
 from django.contrib import messages # type: ignore
 from django.contrib.auth import logout # type: ignore
 from django.http import JsonResponse # type: ignore
-from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login,ImportJob
+from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login,ImportJob,ReviewStage,ReviewDocumentRequirement
 from django.conf import settings # type: ignore
 from .train import allocate_mentors_ml
 from django.views.decorators.csrf import csrf_exempt # type: ignore
@@ -2119,6 +2119,49 @@ def coordinator_dashboard(request):
 
     coordinator = get_object_or_404(Coordinator_Login, id=coordinator_id)
 
+    # Review configuration: preserve all historical uploads and annotations.
+    if request.method == "POST" and request.POST.get("action") == "save_review_stage":
+        stage_name = request.POST.get("stage_name", "").strip()
+        stage_slug = request.POST.get("stage_slug", "").strip()
+        if not stage_name or not stage_slug:
+            messages.error(request, "Review stage name and key are required.")
+        else:
+            stage, created = ReviewStage.objects.get_or_create(
+                slug=stage_slug,
+                defaults={"name": stage_name, "order": (ReviewStage.objects.count() + 1) * 10},
+            )
+            if not created:
+                stage.name = stage_name
+                stage.save(update_fields=["name", "updated_at"])
+            messages.success(request, f"Review stage '{stage.name}' saved.")
+        return redirect("/coordinator/dashboard/#reviews")
+
+    if request.method == "POST" and request.POST.get("action") == "save_review_document":
+        stage = get_object_or_404(ReviewStage, pk=request.POST.get("stage_id"))
+        document_name = request.POST.get("document_name", "").strip()
+        document_key = request.POST.get("document_key", "").strip()
+        if not document_name or not document_key:
+            messages.error(request, "Document name and key are required.")
+        else:
+            ReviewDocumentRequirement.objects.update_or_create(
+                stage=stage, key=document_key,
+                defaults={
+                    "name": document_name,
+                    "is_required": request.POST.get("is_required") == "on",
+                    "allowed_extensions": request.POST.get("allowed_extensions", "pdf,ppt,pptx,doc,docx").strip() or "pdf,ppt,pptx,doc,docx",
+                    "is_active": True,
+                },
+            )
+            messages.success(request, f"'{document_name}' saved under {stage.name}.")
+        return redirect("/coordinator/dashboard/#reviews")
+
+    if request.method == "POST" and request.POST.get("action") == "toggle_review_document":
+        requirement = get_object_or_404(ReviewDocumentRequirement, pk=request.POST.get("requirement_id"))
+        requirement.is_active = not requirement.is_active
+        requirement.save(update_fields=["is_active"])
+        messages.success(request, f"'{requirement.name}' visibility updated.")
+        return redirect("/coordinator/dashboard/#reviews")
+
     # Password reset handler
     password_updated = False
     password_error = None
@@ -2226,6 +2269,7 @@ def coordinator_dashboard(request):
     context = get_all_data()
     context.update({
         "coordinator": coordinator,
+        "review_stages": ReviewStage.objects.prefetch_related("document_requirements").all(),
         "announcements": Announcement.objects.filter(
             created_by_username=coordinator.username
         ).order_by("-created_at"),
