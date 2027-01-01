@@ -183,6 +183,7 @@ urlpatterns = [
     path("mentor/zero-review/men_ppt/", men_ppt, name="men_ppt"),
 
     path("mentor/review-document/<str:review_stage>/<str:team_name>/<str:document_key>/", mentor_review_document, name="mentor_review_document"),
+    path("mentor/review-document/<str:review_stage>/<str:team_name>/<str:document_key>/save/", mentor_review_document_save, name="mentor_review_document_save"),
 
     # First, Second, Third Review PPT pages
     path("mentor/one-review/one_ppt/", one_ppt, name="one_ppt"),
