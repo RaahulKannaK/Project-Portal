@@ -3282,7 +3282,7 @@ def mentor_result_view(request):
         seen_titles = set()
         for allocation in allocation_qs:
             title_key = " ".join(re.sub(
-                r"[^\\w]+", " ",
+                r"[^\w]+", " ",
                 unicodedata.normalize("NFKC", str(allocation.team_name or "")).casefold()
             ).split())
             if not title_key or title_key in seen_titles:
