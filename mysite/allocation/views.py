@@ -5318,6 +5318,7 @@ def _dynamic_student_review_upload(request, team_title, stage_slug, review_type,
             "allowed_extensions": req.allowed_extensions,
             "uploaded_url": getattr(current_file, "cloudinary_url", ""),
             "upload_allowed": not current_file or reupload_allowed,
+            "reupload_requested": reupload_allowed,
             "remarks": remarks,
         })
     return documents
@@ -5490,7 +5491,7 @@ def zero_ma1(request):
         "uploaded_files": uploaded_files,
         "dynamic_review_documents": dynamic_review_documents,
         "upload_enabled": any(item.get("upload_allowed") for item in dynamic_review_documents),
-        "reupload_allowed": any(item.get("uploaded_url") and item.get("upload_allowed") for item in dynamic_review_documents),
+        "reupload_allowed": any(item.get("reupload_requested") for item in dynamic_review_documents),
         "remarks_by_type": remarks_by_type,
         "highlighted_pdfs": highlighted_pdfs,
     })
