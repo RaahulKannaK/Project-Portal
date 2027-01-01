@@ -51,7 +51,7 @@ textarea{width:100%;min-height:95px;border:1px solid #cbd5e1;border-radius:7px;p
 {% if is_pdf %}
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-const PDF_URL="{{ file_url|escapejs }}", TEAM="{{ team_name|escapejs }}", STAGE="{{ review_stage|escapejs }}", DOC="{{ document_key|escapejs }}";
+const PDF_URL="{{ file_url|escapejs }}", TEAM="{{ team_name|escapejs }}", STAGE="{{ review_stage_code|escapejs }}", DOC="{{ document_key|escapejs }}";
 const API_SAVE="{% url 'save_annotation' %}", API_GET="{% url 'get_annotations' %}", API_DELETE="{% url 'delete_annotation' %}";
 let pdf=null, color="#ffe066", selected=null, annotations=[];
 const root=document.getElementById("document"), saveBtn=document.getElementById("save");
