@@ -253,11 +253,11 @@ def mentor_dashboard(request):
             password_error = "Passwords do not match."
         else:
             try:
-                user = Men_Login.objects.get(username=username)
+                user = Mentor_Login.objects.get(username=username)
                 user.password = new_password  # ⚠️ plain text as per your current setup
                 user.save()
                 password_updated = True
-            except Men_Login.DoesNotExist:
+            except Mentor_Login.DoesNotExist:
                 password_error = "User not found."
 
     # ===============================
