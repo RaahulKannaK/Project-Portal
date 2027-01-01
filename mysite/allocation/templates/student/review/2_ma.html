@@ -1379,6 +1379,11 @@ const highlightedPdfs = {
     "{{ document.key|escapejs }}": "{{ document.highlighted_preview_url|default:''|escapejs }}",
   {% endfor %}
 };
+const highlightedDirectPdfs = {
+  {% for document in dynamic_review_documents %}
+    "{{ document.key|escapejs }}": "{{ document.highlighted_direct_url|default:''|escapejs }}",
+  {% endfor %}
+};
 const fileIsPdf = {
   {% for document in dynamic_review_documents %}
     "{{ document.key|escapejs }}": {% if document.is_pdf %}true{% else %}false{% endif %},
@@ -1686,9 +1691,27 @@ async function loadViewer() {
   const savedHighlightedUrl = highlightedPdfs[currentFileType] || '';
   const usingSavedHighlightedPdf = currentVersion === 'highlighted' && !!savedHighlightedUrl;
   const url = usingSavedHighlightedPdf ? savedHighlightedUrl : originalUrl;
+  const directHighlightedUrl = currentVersion === 'highlighted'
+    ? (highlightedDirectPdfs[currentFileType] || '')
+    : '';
 
   if (!url) {
     pdfViewer.innerHTML = '<div class="no-file-message"><i class="fas fa-exclamation-circle"></i> No document is available for this category.</div>';
+    return;
+  }
+
+  // The original mentor workflow saves a flattened annotated PDF in
+  // Cloudinary. Embed it directly in this panel using the browser PDF viewer;
+  // this avoids PDF.js CORS/range-fetch failures and preserves the real marks.
+  if (directHighlightedUrl) {
+    pdfViewer.innerHTML = `
+      <iframe
+        src="${directHighlightedUrl}"
+        title="Mentor reviewed document"
+        style="display:block;width:100%;height:100%;min-height:620px;border:0;background:#fff;"
+        loading="eager"
+        allow="fullscreen">
+      </iframe>`;
     return;
   }
 
