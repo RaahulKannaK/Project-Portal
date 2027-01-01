@@ -458,9 +458,23 @@ body {
     <h5><i class="fas fa-folder-open me-2"></i>{{ review_stage_label }}</h5>
   </div>
   <nav>
-    <a href="{% url 'mentor_review_document' review_stage=review_stage_code team_name=team_name document_key=document_key %}"><i class="fas fa-file-powerpoint me-2"></i>{{ document_name }}</a>
-    <a href="{% url 'mentor_review_document' review_stage=review_stage_code team_name=team_name document_key=document_key %}" class="active"><i class="fas fa-file-alt me-2"></i>Review Paper</a>
-    <a href="{% url 'mentor_review_document' review_stage=review_stage_code team_name=team_name document_key=document_key %}"><i class="fas fa-file-pdf me-2"></i>Base Paper</a>
+    {% for document in review_documents %}
+      {% if document.available %}
+        <a href="{% url 'mentor_review_document' review_stage=review_stage_code team_name=team_name document_key=document.key %}"
+           class="{% if document.key == document_key %}active{% endif %}">
+          <i class="fas fa-file-pdf me-2"></i>{{ document.name }}
+          {% if document.key == document_key %}<span class="ms-1 small">• Open</span>{% endif %}
+        </a>
+      {% else %}
+        <a href="javascript:void(0)" class="disabled" aria-disabled="true"
+           style="opacity:.55;cursor:not-allowed;pointer-events:none;">
+          <i class="fas fa-file-circle-xmark me-2"></i>{{ document.name }}
+          <small class="d-block ms-4">Not uploaded</small>
+        </a>
+      {% endif %}
+    {% empty %}
+      <span class="d-block px-3 py-2 text-white-50">No review documents configured.</span>
+    {% endfor %}
   </nav>
 </div>
 
