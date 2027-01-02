@@ -843,7 +843,7 @@ body {
             <i class="fas fa-exclamation-triangle"></i>
             <div>
                 <h5><i class="fas fa-edit me-2"></i>Update Required</h5>
-                <p>Your team needs updates based on coordinator feedback. Please update the highlighted fields below.</p>
+                <p>Your coordinator has flagged this team for changes. The latest team details will appear here after the coordinator updates them.</p>
                 {% if existing_team.modification_reason %}
                 <div class="update-reason">
                     <i class="fas fa-comment-dots me-2"></i>
@@ -892,7 +892,7 @@ body {
                         {% if existing_team.needs_update_members %}
                             <div class="alert alert-warning">
                                 <i class="fas fa-exclamation-triangle me-2"></i>
-                                Team members need to be updated. Please use the form below.
+                                The coordinator has marked the team roster for review.
                             </div>
                         {% else %}
                             {% for sid, name in members_list %}
@@ -916,7 +916,7 @@ body {
                         {% if existing_team.status == 'pending_update' %}
                             <div class="alert alert-warning">
                                 <i class="fas fa-info-circle me-2"></i>
-                                Please update the required fields and submit again.
+                                Your team details are awaiting coordinator review. Check this page for the latest information.
                             </div>
                         {% else %}
                             <div class="alert-custom">
@@ -931,7 +931,7 @@ body {
         {% endif %}
 
         <!-- SHOW FORM IF: no team OR team needs updates -->
-        {% if not already_created or existing_team.status == 'pending_update' %}
+        {% if not already_created %}
         
         <!-- STATS -->
         <div class="stats-row">
