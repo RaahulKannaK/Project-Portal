@@ -557,41 +557,53 @@ body{
 }
 
 
-/* Interactive, always-moving announcement rail */
-.latest-news-bar{display:flex;align-items:stretch;gap:0;min-height:78px;border-radius:18px;overflow:hidden;position:relative;margin:0 0 25px;box-shadow:0 12px 30px rgba(34,25,75,.10);border:1px solid rgba(120,110,180,.16)}
-.latest-news-label{flex:0 0 174px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 15px;font-size:.72rem;font-weight:850;letter-spacing:.09em;white-space:nowrap;z-index:2}
-.latest-news-label i{font-size:1rem}
-.latest-news-window{flex:1;min-width:0;overflow:hidden;position:relative;display:flex;align-items:center}
-.latest-news-window:before,.latest-news-window:after{content:"";position:absolute;top:0;bottom:0;width:24px;z-index:1;pointer-events:none}
-.latest-news-window:before{left:0;background:linear-gradient(90deg,rgba(248,249,255,.96),transparent)}
-.latest-news-window:after{right:0;background:linear-gradient(270deg,rgba(248,249,255,.96),transparent)}
-.latest-news-track{display:flex;align-items:center;width:max-content;min-width:100%;animation:latestNewsScroll 42s linear infinite;will-change:transform}
-.latest-news-bar:hover .latest-news-track,.latest-news-bar:focus-within .latest-news-track{animation-play-state:paused}
-.latest-news-group{display:flex;align-items:center;flex-shrink:0;gap:12px;padding:10px 12px}
-.latest-news-item{appearance:none;border:1px solid rgba(80,75,130,.12);background:rgba(255,255,255,.94);color:#28264a;border-radius:14px;min-height:56px;display:inline-flex;align-items:center;gap:11px;padding:8px 14px;white-space:nowrap;text-align:left;cursor:pointer;box-shadow:0 3px 10px rgba(40,35,80,.045);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
-.latest-news-item:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(40,35,80,.11);border-color:rgba(100,85,190,.35)}
-.latest-news-item:focus-visible{outline:3px solid rgba(103,85,210,.35);outline-offset:2px}
-.news-kind{display:block;font-size:.58rem;font-weight:850;text-transform:uppercase;letter-spacing:.07em;margin-bottom:3px;opacity:.8}
-.news-copy{display:flex;flex-direction:column;min-width:100px;max-width:260px;line-height:1.2}
-.news-title{font-size:.78rem;font-weight:800;overflow:hidden;text-overflow:ellipsis}
-.news-meta{font-size:.64rem;font-weight:650;opacity:.68;margin-top:4px}
-.news-countdown{font-size:.7rem;font-weight:850;font-variant-numeric:tabular-nums;color:#985d00;background:#fff3d8;border:1px solid #f6dfaa;border-radius:9px;padding:7px 9px}
-.news-icon{width:39px;height:39px;flex:0 0 39px;border-radius:12px;display:grid;place-items:center;position:relative}
-.news-icon.deadline{background:linear-gradient(145deg,#fff0cb,#ffe2a0);color:#9a6100}
-.news-clock-face{width:25px;height:25px;border:2px solid currentColor;border-radius:50%;position:relative;display:block;background:rgba(255,255,255,.45)}
-.news-clock-face:before{content:"";position:absolute;width:2px;height:8px;background:currentColor;left:10px;top:3px;border-radius:2px;transform-origin:bottom center;animation:newsClockHour 12s linear infinite}
-.news-clock-face:after{content:"";position:absolute;width:2px;height:10px;background:currentColor;left:10px;top:1px;border-radius:2px;transform-origin:bottom center;animation:newsClockSecond 2s steps(60) infinite}
-.news-clock-pin{position:absolute;width:4px;height:4px;background:currentColor;border-radius:50%;left:9px;top:9px;z-index:2}
-.news-icon.schedule{background:linear-gradient(145deg,#dff4ff,#bfe6ff);color:#0874a8;font-size:1.05rem}
-.news-calendar-date{font-size:.68rem;font-weight:900;line-height:1.05;text-align:center}
-.news-calendar-date small{display:block;font-size:.5rem;letter-spacing:.05em;text-transform:uppercase;margin-top:2px}
-.news-icon.instruction{background:linear-gradient(145deg,#eee5ff,#d9c7ff);color:#6840a5;font-size:1.05rem}
-.news-arrow{font-size:.65rem;opacity:.42;margin-left:1px}
-@keyframes latestNewsScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@keyframes newsClockSecond{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-@keyframes newsClockHour{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.latest-news-track{animation:none}.news-clock-face:before,.news-clock-face:after{animation:none}.latest-news-window{overflow-x:auto}}
-@media(max-width:700px){.latest-news-bar{min-height:66px;border-radius:14px}.latest-news-label{flex-basis:54px;padding:0 12px;font-size:0}.latest-news-label i{font-size:1.05rem}.latest-news-item{min-height:49px;padding:7px 10px}.news-copy{max-width:190px}.news-title{font-size:.72rem}.news-countdown{font-size:.62rem;padding:6px 7px}}
+/* Premium auto-playing announcement spotlight */
+.announcement-spotlight{--spotlight-accent:#5945bd;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;min-height:190px;margin:0 0 26px;border:1px solid rgba(95,80,170,.15);border-radius:22px;overflow:hidden;background:linear-gradient(115deg,#f8f7ff,#fff 72%);box-shadow:0 15px 38px rgba(48,36,105,.10)}
+.announcement-spotlight:before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--spotlight-accent)}
+.spotlight-main{min-width:0;position:relative;padding:22px 26px 18px 30px}
+.spotlight-topline{display:flex;align-items:center;gap:9px;margin-bottom:13px;color:#6d6883;font-size:.66rem;font-weight:900;letter-spacing:.13em;text-transform:uppercase}
+.spotlight-live-dot{width:8px;height:8px;border-radius:50%;background:#26a66d;box-shadow:0 0 0 5px rgba(38,166,109,.11);animation:spotlightPulse 1.7s infinite}
+.spotlight-slides{position:relative;min-height:105px}
+.spotlight-slide{display:none;align-items:center;gap:20px;animation:spotlightEnter .42s ease both}
+.spotlight-slide.is-active{display:flex}
+.spotlight-art{width:88px;height:88px;flex:0 0 88px;border-radius:25px;display:grid;place-items:center;position:relative;overflow:hidden}
+.spotlight-slide.deadline{--spotlight-accent:#d18a19}.spotlight-slide.schedule{--spotlight-accent:#1687b8}.spotlight-slide.instruction{--spotlight-accent:#7953c8}
+.spotlight-slide.deadline .spotlight-art{color:#9b6100;background:radial-gradient(circle at 35% 25%,#fff8df,#ffe4a6)}
+.spotlight-slide.schedule .spotlight-art{color:#0877a7;background:radial-gradient(circle at 35% 25%,#f2fbff,#ccecff)}
+.spotlight-slide.instruction .spotlight-art{color:#6841ad;background:radial-gradient(circle at 35% 25%,#fbf8ff,#e1d2ff)}
+.spotlight-clock{width:58px;height:58px;border:4px solid currentColor;border-radius:50%;position:relative;background:rgba(255,255,255,.55);box-shadow:0 5px 14px rgba(70,50,20,.10)}
+.spotlight-clock:before{content:"";position:absolute;left:25px;top:10px;width:3px;height:17px;border-radius:3px;background:currentColor;transform-origin:50% 100%;animation:spotlightHour 12s linear infinite}
+.spotlight-clock:after{content:"";position:absolute;left:26px;top:5px;width:2px;height:23px;border-radius:3px;background:#e44e4e;transform-origin:50% 100%;animation:spotlightSecond 1s steps(60) infinite}
+.spotlight-clock i{position:absolute;left:23px;top:23px;width:8px;height:8px;border-radius:50%;background:currentColor;z-index:2}
+.spotlight-calendar{display:grid;place-items:center;width:51px;height:53px;border:2px solid currentColor;border-radius:11px;background:#fff;box-shadow:0 5px 14px rgba(20,80,120,.10);overflow:hidden}
+.spotlight-calendar:before{content:"EVENT";display:block;width:100%;padding:4px 0;background:currentColor;color:white;text-align:center;font-size:.48rem;font-weight:900;letter-spacing:.08em}
+.spotlight-calendar strong{font-size:1.3rem;line-height:1.1}.spotlight-calendar small{font-size:.56rem;font-weight:900;letter-spacing:.08em;margin-bottom:4px}
+.spotlight-checklist{font-size:2.1rem;animation:spotlightFloat 2.4s ease-in-out infinite}
+.spotlight-content{min-width:0;flex:1}
+.spotlight-type{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:.59rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;margin-bottom:7px}
+.deadline .spotlight-type{background:#fff0cb;color:#895500}.schedule .spotlight-type{background:#dff3ff;color:#075985}.instruction .spotlight-type{background:#eee5ff;color:#603b9f}
+.spotlight-title{margin:0;color:#262342;font-size:clamp(1rem,1.7vw,1.35rem);font-weight:850;line-height:1.25;max-width:720px}
+.spotlight-description{margin:6px 0 0;color:#716d83;font-size:.78rem;line-height:1.5;max-width:720px}
+.spotlight-countdown{display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:7px 11px;border-radius:10px;background:#fff4db;border:1px solid #f3dca8;color:#875600;font-size:.73rem;font-weight:900;font-variant-numeric:tabular-nums}
+.spotlight-countdown:before{content:"";width:7px;height:7px;border-radius:50%;background:#e5a12c;box-shadow:0 0 0 4px rgba(229,161,44,.14);animation:spotlightPulse 1.4s infinite}
+.schedule .spotlight-countdown{background:#eaf7ff;border-color:#cce8fa;color:#075985}.instruction .spotlight-countdown{background:#f3edff;border-color:#e1d5fa;color:#603b9f}
+.spotlight-actions{display:flex;align-items:center;gap:8px;margin-top:11px}
+.spotlight-open{border:0;border-radius:9px;padding:7px 11px;background:var(--spotlight-accent);color:#fff;font-size:.68rem;font-weight:850;box-shadow:0 4px 10px color-mix(in srgb,var(--spotlight-accent) 20%,transparent);transition:transform .2s ease}
+.spotlight-open:hover{transform:translateY(-2px)}
+.spotlight-side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-width:116px;padding:15px;border-left:1px solid rgba(95,80,170,.10);background:rgba(246,245,253,.72)}
+.spotlight-counter{font-size:.66rem;font-weight:850;color:#817b98;font-variant-numeric:tabular-nums}
+.spotlight-controls{display:flex;align-items:center;gap:6px}
+.spotlight-control{width:31px;height:31px;border:1px solid #dedbed;border-radius:10px;background:#fff;color:#5d5487;display:grid;place-items:center;cursor:pointer;transition:.2s}
+.spotlight-control:hover{background:#eeeaff;border-color:#c9c0ed;transform:translateY(-1px)}
+.spotlight-dots{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:center;max-width:100px}
+.spotlight-dot{width:6px;height:6px;padding:0;border:0;border-radius:99px;background:#c9c5d8;transition:width .25s,background .25s;cursor:pointer}
+.spotlight-dot.active{width:19px;background:var(--spotlight-accent)}
+@keyframes spotlightEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spotlightPulse{50%{opacity:.48;box-shadow:0 0 0 8px rgba(38,166,109,0)}}
+@keyframes spotlightHour{to{transform:rotate(360deg)}}@keyframes spotlightSecond{to{transform:rotate(360deg)}}
+@keyframes spotlightFloat{50%{transform:translateY(-4px)}}
+@media(max-width:720px){.announcement-spotlight{grid-template-columns:minmax(0,1fr) 66px;min-height:175px;border-radius:17px}.spotlight-main{padding:17px 12px 15px 18px}.spotlight-slide{gap:12px}.spotlight-art{width:58px;height:58px;flex-basis:58px;border-radius:17px}.spotlight-clock{width:43px;height:43px;border-width:3px}.spotlight-clock:before{left:18px;top:7px;height:13px}.spotlight-clock:after{left:19px;top:4px;height:17px}.spotlight-clock i{left:16px;top:16px;width:7px;height:7px}.spotlight-calendar{transform:scale(.78)}.spotlight-checklist{font-size:1.6rem}.spotlight-title{font-size:.96rem}.spotlight-description{font-size:.7rem}.spotlight-side{min-width:66px;padding:8px 4px}.spotlight-controls{gap:3px}.spotlight-control{width:26px;height:26px}.spotlight-dots{max-width:58px}.spotlight-counter{font-size:.59rem}}
+@media(prefers-reduced-motion:reduce){.spotlight-clock:before,.spotlight-clock:after,.spotlight-live-dot,.spotlight-countdown:before,.spotlight-checklist{animation:none!important}.spotlight-slide{animation:none!important}}
 
 
 /* Interactive announcement centre: type-specific visual language */
@@ -698,38 +710,62 @@ body{
     </div>
   </div>
 
-  <div class="latest-news-bar" style="background:#f7f7ff;border-color:#e5e4fa;color:#29254f" aria-label="Latest announcements. Select an item to open announcement details.">
-    <div class="latest-news-label" style="background:linear-gradient(145deg,#4333a2,#7665dc);color:#fff"><i class="fas fa-bullhorn"></i> LATEST NEWS</div>
-    <div class="latest-news-window">
-      <div class="latest-news-track">
-        {% for copy in "12" %}
-        <div class="latest-news-group" {% if forloop.last %}aria-hidden="true"{% endif %}>
-          {% for status in announcements|slice:":10" %}
-            {% if status.announcement.ann_type == "deadline" %}
-              <button type="button" class="latest-news-item" onclick="openAnnouncementsPanel()" aria-label="Open deadline: {{ status.announcement.title }}">
-                <span class="news-icon deadline"><span class="news-clock-face"><span class="news-clock-pin"></span></span></span>
-                <span class="news-copy"><span class="news-kind" style="color:#986000">Deadline · action due</span><span class="news-title">{{ status.announcement.title }}</span><span class="news-meta">Live countdown · tap to view details</span></span>
-                {% if status.announcement.deadline_date %}<span class="news-countdown" data-deadline-date="{{ status.announcement.deadline_date|date:'Y-m-d' }}" data-deadline-time="{{ status.announcement.deadline_time|time:'H:i:s'|default:'23:59:59' }}">Calculating…</span>{% endif %}
-              </button>
-            {% elif status.announcement.ann_type == "schedule" %}
-              <button type="button" class="latest-news-item" onclick="openAnnouncementsPanel()" aria-label="Open schedule: {{ status.announcement.title }}">
-                <span class="news-icon schedule"><span class="news-calendar-date">{{ status.announcement.schedule_date|date:"d"|default:"—" }}<small>{{ status.announcement.schedule_date|date:"M"|default:"DATE" }}</small></span></span>
-                <span class="news-copy"><span class="news-kind" style="color:#0874a8">Schedule · event</span><span class="news-title">{{ status.announcement.title }}</span><span class="news-meta">{% if status.announcement.schedule_time %}{{ status.announcement.schedule_time }}{% else %}Scheduled activity{% endif %}{% if status.announcement.venue %} · {{ status.announcement.venue }}{% endif %}</span></span>
-                <i class="fas fa-arrow-up-right-from-square news-arrow"></i>
-              </button>
-            {% else %}
-              <button type="button" class="latest-news-item" onclick="openAnnouncementsPanel()" aria-label="Open instruction: {{ status.announcement.title }}">
-                <span class="news-icon instruction"><i class="fas fa-clipboard-check"></i></span>
-                <span class="news-copy"><span class="news-kind" style="color:#6840a5">Instruction · guidance</span><span class="news-title">{{ status.announcement.title }}</span><span class="news-meta">Coordinator instructions · tap to read</span></span>
-                <i class="fas fa-arrow-up-right-from-square news-arrow"></i>
-              </button>
-            {% endif %}
-          {% empty %}<span class="latest-news-item"><span class="news-icon instruction"><i class="fas fa-bell-slash"></i></span><span class="news-copy"><span class="news-title">No new announcements</span><span class="news-meta">Updates from your coordinator will appear here</span></span></span>{% endfor %}
-        </div>
+  <section class="announcement-spotlight" id="announcementSpotlight" aria-label="Latest announcements" aria-roledescription="automatic announcement carousel">
+    <div class="spotlight-main">
+      <div class="spotlight-topline"><span class="spotlight-live-dot"></span> Live campus updates <span aria-hidden="true">·</span> Latest announcements</div>
+      <div class="spotlight-slides" aria-live="polite">
+        {% for status in announcements|slice:":10" %}
+          {% if status.announcement.ann_type == "deadline" %}
+            <article class="spotlight-slide deadline {% if forloop.first %}is-active{% endif %}" data-spotlight-slide>
+              <div class="spotlight-art" aria-hidden="true"><span class="spotlight-clock"><i></i></span></div>
+              <div class="spotlight-content">
+                <span class="spotlight-type"><i class="fas fa-hourglass-half"></i> Deadline · Submit before</span>
+                <h3 class="spotlight-title">{{ status.announcement.title }}</h3>
+                <p class="spotlight-description">A task deadline is approaching. Complete the required submission before the countdown ends.</p>
+                {% if status.announcement.deadline_date %}<div class="spotlight-countdown" data-deadline-date="{{ status.announcement.deadline_date|date:'Y-m-d' }}" data-deadline-time="{{ status.announcement.deadline_time|time:'H:i:s'|default:'23:59:59' }}">Calculating remaining time…</div>{% else %}<div class="spotlight-countdown">Deadline details — open announcement</div>{% endif %}
+                <div class="spotlight-actions"><button type="button" class="spotlight-open" onclick="openAnnouncementsPanel()">View deadline details <i class="fas fa-arrow-right ms-1"></i></button></div>
+              </div>
+            </article>
+          {% elif status.announcement.ann_type == "schedule" %}
+            <article class="spotlight-slide schedule {% if forloop.first %}is-active{% endif %}" data-spotlight-slide>
+              <div class="spotlight-art" aria-hidden="true"><span class="spotlight-calendar"><strong>{{ status.announcement.schedule_date|date:"d"|default:"—" }}</strong><small>{{ status.announcement.schedule_date|date:"M Y"|default:"DATE TO BE CONFIRMED" }}</small></span></div>
+              <div class="spotlight-content">
+                <span class="spotlight-type"><i class="fas fa-calendar-check"></i> Schedule · Upcoming event</span>
+                <h3 class="spotlight-title">{{ status.announcement.title }}</h3>
+                <p class="spotlight-description">Keep this event in your calendar and check the details below.</p>
+                <div class="spotlight-countdown"><i class="far fa-calendar-alt"></i>{% if status.announcement.schedule_date %}{{ status.announcement.schedule_date|date:"D, d M Y" }}{% else %}Date to be confirmed{% endif %}{% if status.announcement.schedule_time %} · {{ status.announcement.schedule_time }}{% endif %}{% if status.announcement.venue %} · {{ status.announcement.venue }}{% endif %}</div>
+                <div class="spotlight-actions"><button type="button" class="spotlight-open" onclick="openAnnouncementsPanel()">View event details <i class="fas fa-arrow-right ms-1"></i></button></div>
+              </div>
+            </article>
+          {% else %}
+            <article class="spotlight-slide instruction {% if forloop.first %}is-active{% endif %}" data-spotlight-slide>
+              <div class="spotlight-art" aria-hidden="true"><i class="fas fa-clipboard-check spotlight-checklist"></i></div>
+              <div class="spotlight-content">
+                <span class="spotlight-type"><i class="fas fa-circle-info"></i> Instruction · Please read</span>
+                <h3 class="spotlight-title">{{ status.announcement.title }}</h3>
+                <p class="spotlight-description">{{ status.announcement.message|default:"Important guidance shared by your coordinator."|striptags|truncatewords:24 }}</p>
+                <div class="spotlight-countdown"><i class="fas fa-list-check"></i> Coordinator guidance · No countdown</div>
+                <div class="spotlight-actions"><button type="button" class="spotlight-open" onclick="openAnnouncementsPanel()">Read instructions <i class="fas fa-arrow-right ms-1"></i></button></div>
+              </div>
+            </article>
+          {% endif %}
+        {% empty %}
+          <article class="spotlight-slide instruction is-active" data-spotlight-slide><div class="spotlight-art"><i class="fas fa-bell-slash spotlight-checklist"></i></div><div class="spotlight-content"><span class="spotlight-type">All caught up</span><h3 class="spotlight-title">No new announcements</h3><p class="spotlight-description">Updates shared by your coordinator will appear here automatically.</p></div></article>
         {% endfor %}
       </div>
     </div>
-  </div>
+    <div class="spotlight-side">
+      <div class="spotlight-counter" id="spotlightCounter">01 / 01</div>
+      <div class="spotlight-dots" id="spotlightDots" aria-label="Choose announcement">
+        {% for status in announcements|slice:":10" %}<button type="button" class="spotlight-dot {% if forloop.first %}active{% endif %}" data-spotlight-go="{{ forloop.counter0 }}" aria-label="Show announcement {{ forloop.counter }}"></button>{% empty %}<span class="spotlight-dot active"></span>{% endfor %}
+      </div>
+      <div class="spotlight-controls">
+        <button type="button" class="spotlight-control" data-spotlight-prev aria-label="Previous announcement"><i class="fas fa-chevron-left"></i></button>
+        <button type="button" class="spotlight-control" data-spotlight-toggle aria-label="Pause automatic announcements" title="Pause"><i class="fas fa-pause"></i></button>
+        <button type="button" class="spotlight-control" data-spotlight-next aria-label="Next announcement"><i class="fas fa-chevron-right"></i></button>
+      </div>
+    </div>
+  </section>
 
   <!-- GRID -->
 
@@ -1093,6 +1129,39 @@ function toggleSidebar(){
       menuBtn.style.display="block";
   }
 }
+
+// Automatic announcement spotlight: advances every 7 seconds, with manual controls.
+(function initAnnouncementSpotlight(){
+  const root=document.getElementById('announcementSpotlight');
+  if(!root) return;
+  const slides=Array.from(root.querySelectorAll('[data-spotlight-slide]'));
+  const dots=Array.from(root.querySelectorAll('[data-spotlight-go]'));
+  const counter=root.querySelector('#spotlightCounter');
+  const toggle=root.querySelector('[data-spotlight-toggle]');
+  if(!slides.length) return;
+  let current=Math.max(0,slides.findIndex(s=>s.classList.contains('is-active')));
+  let paused=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let timer=null;
+  function show(index){
+    current=(index+slides.length)%slides.length;
+    slides.forEach((slide,i)=>{slide.classList.toggle('is-active',i===current);slide.setAttribute('aria-hidden',i===current?'false':'true');});
+    dots.forEach((dot,i)=>{dot.classList.toggle('active',i===current);dot.setAttribute('aria-pressed',i===current?'true':'false');});
+    if(counter) counter.textContent=String(current+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0');
+  }
+  function stop(){if(timer){clearInterval(timer);timer=null;}}
+  function start(){stop();if(!paused&&slides.length>1)timer=setInterval(()=>show(current+1),7000);if(toggle){toggle.innerHTML=paused?'<i class="fas fa-play"></i>':'<i class="fas fa-pause"></i>';toggle.setAttribute('aria-label',paused?'Resume automatic announcements':'Pause automatic announcements');toggle.title=paused?'Play':'Pause';}}
+  root.querySelector('[data-spotlight-prev]')?.addEventListener('click',()=>{show(current-1);start();});
+  root.querySelector('[data-spotlight-next]')?.addEventListener('click',()=>{show(current+1);start();});
+  dots.forEach(dot=>dot.addEventListener('click',()=>{show(Number(dot.dataset.spotlightGo)||0);start();}));
+  toggle?.addEventListener('click',()=>{paused=!paused;start();});
+  root.addEventListener('mouseenter',stop);
+  root.addEventListener('mouseleave',start);
+  root.addEventListener('focusin',stop);
+  root.addEventListener('focusout',e=>{if(!root.contains(e.relatedTarget))start();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else start();});
+  show(current);start();
+})();
+
 </script>
 </body>
 </html>
