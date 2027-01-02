@@ -5111,18 +5111,15 @@ def team_list(request):
             team.needs_update_members = False
             
             # Set only selected fields
+            # Keep the current team information visible to students. The flags
+            # communicate which fields need attention without erasing saved data.
             if 'problem_statement' in fields:
-                team.project_title = ''
                 team.needs_update_problem = True
-            
+
             if 'domain' in fields:
-                team.domain = ''
                 team.needs_update_domain = True
-            
+
             if 'team_members' in fields:
-                leader = team.members.split(',')[0] if team.members else ''
-                team.members = leader
-                team.member_names = ''
                 team.needs_update_members = True
             
             team.modification_reason = reason
