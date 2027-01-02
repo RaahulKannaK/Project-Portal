@@ -5281,13 +5281,16 @@ def coordinator_edit_team(request, team_id):
     member_ids = [part.strip() for part in re.split(r"[,;|\n\r]+", team.members or "") if part.strip()]
     form_project_title = team.project_title or ""
     form_domain = team.domain or ""
+    form_student_class = team.student_class or ""
     member_ids_text = "\n".join(member_ids)
     if request.method == "POST":
         project_title = request.POST.get("project_title", "").strip()
         domain = request.POST.get("domain", "").strip()
+        student_class = request.POST.get("student_class", "").strip()
         submitted_members = request.POST.get("members", "")
         form_project_title = project_title
         form_domain = domain
+        form_student_class = student_class
         member_ids_text = submitted_members
         new_member_ids = [part.strip() for part in re.split(r"[,;|\n\r]+", submitted_members) if part.strip()]
         new_member_ids = list(dict.fromkeys(new_member_ids))
@@ -5298,6 +5301,10 @@ def coordinator_edit_team(request, team_id):
             errors.append("Project title is required.")
         if not domain:
             errors.append("Domain is required.")
+        if not student_class:
+            errors.append("Class / section is required.")
+        if len(student_class) > 50:
+            errors.append("Class / section must be 50 characters or fewer.")
         if roster_changed and len(new_member_ids) not in (3, 4):
             errors.append("A team must contain 3 or 4 members.")
 
@@ -5333,6 +5340,7 @@ def coordinator_edit_team(request, team_id):
             with transaction.atomic():
                 team.project_title = project_title
                 team.domain = domain.upper()
+                team.student_class = student_class
                 if roster_changed:
                     team.members = ",".join(new_member_ids)
                     team.member_names = ",".join(names)
@@ -5359,6 +5367,7 @@ def coordinator_edit_team(request, team_id):
                     "team_id": team.id,
                     "project_title": team.project_title,
                     "domain": team.domain,
+                    "student_class": team.student_class,
                     "members": team.members,
                     "member_names": team.member_names,
                 })
@@ -5369,6 +5378,7 @@ def coordinator_edit_team(request, team_id):
         "team": team,
         "form_project_title": form_project_title,
         "form_domain": form_domain,
+        "form_student_class": form_student_class,
         "member_ids_text": member_ids_text,
     })
 
