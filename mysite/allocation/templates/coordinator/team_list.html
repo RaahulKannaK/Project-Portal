@@ -777,6 +777,9 @@
                                                 {% if t.status == 'approved' %}disabled{% endif %}>
                                             <i class="fas fa-edit"></i> Modify
                                         </button>
+                                        <a class="btn-modify" href="{% url 'coordinator_edit_team' t.id %}" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+                                            <i class="fas fa-pen-to-square"></i> Edit Details
+                                        </a>
                                     </div>
                                 </td>
                             </tr>
