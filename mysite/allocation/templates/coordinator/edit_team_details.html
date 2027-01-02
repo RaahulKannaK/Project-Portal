@@ -13,8 +13,8 @@
 {% if messages %}{% for message in messages %}<div class="alert {% if message.tags == 'error' %}alert-danger{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} py-2">{{ message }}</div>{% endfor %}{% endif %}
 <form method="post" class="cardx">{% csrf_token %}
 <div class="intro"><i class="fas fa-circle-info me-2"></i>Changes are saved directly to this team. Existing review uploads, remarks and mentor allocation references are kept linked when the project title is renamed.</div>
-<div class="mb-3"><label class="form-label" for="project_title">Project title</label><input class="form-control" id="project_title" name="project_title" value="{{ team.project_title|default:'' }}" maxlength="255" required></div>
-<div class="mb-3"><label class="form-label" for="domain">Project domain</label><input class="form-control" id="domain" name="domain" value="{{ team.domain|default:'' }}" placeholder="Enter project domain" required></div>
+<div class="mb-3"><label class="form-label" for="project_title">Project title</label><input class="form-control" id="project_title" name="project_title" value="{{ form_project_title }}" maxlength="255" required></div>
+<div class="mb-3"><label class="form-label" for="domain">Project domain</label><input class="form-control" id="domain" name="domain" value="{{ form_domain }}" placeholder="Enter project domain" required></div>
 <div class="section-label"><i class="fas fa-users me-2"></i>Team roster</div>
 <div class="mb-3"><label class="form-label" for="members">Registration numbers</label><textarea class="form-control" id="members" name="members" rows="5" required>{{ member_ids_text }}</textarea><div class="form-text">Enter 3 or 4 student registration numbers, one per line or separated by commas. All registration numbers must belong to registered students and cannot be assigned to another team.</div></div>
 <div class="mb-4"><label class="form-label">Class</label><input class="form-control readonly" value="{{ team.student_class }}" readonly></div>
