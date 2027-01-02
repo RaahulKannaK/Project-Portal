@@ -1307,7 +1307,7 @@
               {% endwith %}
               <div class="d-flex gap-3 flex-wrap small my-3">
                 <span><strong>{{ status.submitted }}</strong> submitted</span>
-                <span><strong>{{ status.total|add:"-"|add:status.submitted }}</strong> pending (see team rows below)</span>
+                <span><strong>{{ status.pending }}</strong> pending (see team rows below)</span>
               </div>
               <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle mb-0">
