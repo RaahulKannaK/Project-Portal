@@ -814,7 +814,7 @@ body {
                 <div class="profile-avatar">
                     <i class="fas fa-users"></i>
                 </div>
-                <div class="welcome-text">Create Team</div>
+                <div class="welcome-text">{% if already_created and existing_team %}Your Team{% else %}Create Team{% endif %}</div>
             </div>
 
             <div class="dropdown">
@@ -877,6 +877,11 @@ body {
                             {% else %}
                                 {{ existing_team.domain }}
                             {% endif %}
+                        </span>
+                        <span class="badge {% if existing_team.status == 'approved' %}bg-success{% elif existing_team.status == 'pending_update' %}bg-warning text-dark{% else %}bg-light text-dark{% endif %} ms-2">
+                            {% if existing_team.status == 'approved' %}<i class="fas fa-check-circle me-1"></i>Approved
+                            {% elif existing_team.status == 'pending_update' %}<i class="fas fa-edit me-1"></i>Update Required
+                            {% else %}<i class="fas fa-hourglass-half me-1"></i>Under Review{% endif %}
                         </span>
                     </div>
                 </div>
