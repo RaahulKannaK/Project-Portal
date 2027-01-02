@@ -892,25 +892,26 @@ body {
                         {% if existing_team.needs_update_members %}
                             <div class="alert alert-warning">
                                 <i class="fas fa-exclamation-triangle me-2"></i>
-                                The coordinator has marked the team roster for review.
+                                The coordinator has marked the team roster for review. Your current members are shown below.
                             </div>
-                        {% else %}
-                            {% for sid, name in members_list %}
-                            <div class="member-entry">
-                                {% if sid == leader_id %}
-                                    <i class="fas fa-crown text-warning"></i>
-                                    <span class="badge-leader">LEADER</span>
-                                {% else %}
-                                    <i class="fas fa-user text-secondary"></i>
-                                    <span class="badge-member">MEMBER</span>
-                                {% endif %}
-                                <div>
-                                    <div class="fw-bold">{{ name }}</div>
-                                    <small class="text-muted">{{ sid }}</small>
-                                </div>
-                            </div>
-                            {% endfor %}
                         {% endif %}
+                        {% for sid, name in members_list %}
+                        <div class="member-entry">
+                            {% if sid == leader_id %}
+                                <i class="fas fa-crown text-warning"></i>
+                                <span class="badge-leader">LEADER</span>
+                            {% else %}
+                                <i class="fas fa-user text-secondary"></i>
+                                <span class="badge-member">MEMBER</span>
+                            {% endif %}
+                            <div>
+                                <div class="fw-bold">{{ name }}</div>
+                                <small class="text-muted">{{ sid }}</small>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="text-white-50 small">Member details are not available.</div>
+                        {% endfor %}
                     </div>
                     <div class="col-md-6">
                         {% if existing_team.status == 'pending_update' %}
