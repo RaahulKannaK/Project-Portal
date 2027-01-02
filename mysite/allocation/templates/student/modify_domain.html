@@ -77,8 +77,8 @@ h1{font-size:clamp(1.2rem,2.5vw,1.65rem);font-weight:800;letter-spacing:-.035em;
     <div class="brand-icon"><i class="fa-solid fa-globe"></i></div>
     <div>
       <div class="eyebrow">Student workspace · Team updates</div>
-      <h1>Modify Domain</h1>
-      <div class="subtitle">Review coordinator feedback and update your team's project domain.</div>
+      <h1>Modify Team Details</h1>
+      <div class="subtitle">Review coordinator feedback and edit only the fields requested by your coordinator.</div>
     </div>
   </div>
   <a class="back" href="{% url 'student_dashboard' %}"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
@@ -90,12 +90,12 @@ h1{font-size:clamp(1.2rem,2.5vw,1.65rem);font-weight:800;letter-spacing:-.035em;
   {% endfor %}
 {% endif %}
 
-{% if domain_update_requested %}
+{% if domain_update_requested or class_update_requested %}
 <section class="notice">
   <span class="notice-icon"><i class="fa-solid fa-bell"></i></span>
   <div>
-    <strong>Domain update requested by the coordinator</strong>
-    <p>Every registered member of this team can view this request. Please coordinate with your teammates and submit the corrected domain once.</p>
+    <strong>Team detail update requested by the coordinator</strong>
+    <p>Every registered member of this team can view this request. Please coordinate with your teammates and submit the requested corrections once.</p>
     {% if team.modification_reason %}
     <p style="margin-top:8px;padding:9px 11px;border-radius:9px;background:#fffdf5;border:1px solid #f2e7c9;color:#795a1b"><strong>Coordinator note:</strong> {{ team.modification_reason }}</p>
     {% endif %}
@@ -106,8 +106,8 @@ h1{font-size:clamp(1.2rem,2.5vw,1.65rem);font-weight:800;letter-spacing:-.035em;
 <section class="notice" style="background:linear-gradient(110deg,#eef8f2,#fbfffc);border-color:#d3eadc;color:#286347">
   <span class="notice-icon" style="background:#dff2e6;color:#28734e"><i class="fa-solid fa-circle-check"></i></span>
   <div>
-    <strong>No pending domain update</strong>
-    <p>Your team's current domain is displayed below. The editor becomes available when the coordinator requests a domain correction.</p>
+    <strong>No pending team detail update</strong>
+    <p>Your team's registered information is displayed below. The editor becomes available when the coordinator requests a correction.</p>
   </div>
 </section>
 {% endif %}
@@ -144,40 +144,52 @@ h1{font-size:clamp(1.2rem,2.5vw,1.65rem);font-weight:800;letter-spacing:-.035em;
   <section class="panel editor-panel">
     <header class="panel-head">
       <span class="panel-icon"><i class="fa-solid fa-pen-to-square"></i></span>
-      <div><h2>Domain editor</h2><p>Only the requested domain field can be changed here</p></div>
+      <div><h2>Team details editor</h2><p>Only fields selected by the coordinator can be changed here</p></div>
     </header>
     <div class="editor-body">
-      {% if domain_update_requested %}
-      <div class="current-domain">
-        <div class="small-label">Saved domain</div>
-        <div class="current-value">{{ team.domain|default:"Not set" }}</div>
-      </div>
-      <form method="post" id="domainUpdateForm">
+      {% if domain_update_requested or class_update_requested %}
+      <form method="post" id="teamUpdateForm">
         {% csrf_token %}
+        {% if domain_update_requested %}
+        <div class="current-domain mb-3">
+          <div class="small-label">Saved domain</div>
+          <div class="current-value">{{ team.domain|default:"Not set" }}</div>
+        </div>
         <label class="form-label" for="domain">Select the corrected project domain</label>
-        <select class="form-select" id="domain" name="domain" required>
+        <select class="form-select mb-3" id="domain" name="domain" required>
           <option value="">Choose a domain</option>
           {% for value, label in domain_options %}
           <option value="{{ value }}" {% if value == current_domain %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
-        <p class="help"><i class="fa-solid fa-circle-info me-1"></i>Choose the domain that best represents your project. Saving will notify the coordinator that the requested domain correction has been submitted.</p>
-        <button type="submit" class="save" id="saveDomain"><i class="fa-solid fa-floppy-disk"></i> Submit domain update</button>
+        {% endif %}
+        {% if class_update_requested %}
+        <div class="current-domain mb-3">
+          <div class="small-label">Saved class / section</div>
+          <div class="current-value">{{ team.student_class|default:"Not set" }}</div>
+        </div>
+        <label class="form-label" for="student_class">Enter the corrected class / section</label>
+        <input class="form-control mb-3" type="text" id="student_class" name="student_class" maxlength="50" value="{{ team.student_class|default:'' }}" placeholder="e.g. III CSE A" required>
+        {% endif %}
+        <p class="help"><i class="fa-solid fa-circle-info me-1"></i>Submit the requested correction(s). The coordinator will be notified when the update is saved.</p>
+        <button type="submit" class="save" id="saveTeamUpdate"><i class="fa-solid fa-floppy-disk"></i> Submit requested update</button>
       </form>
       {% else %}
-      <div class="readonly-state"><i class="fa-solid fa-lock"></i>The domain editor is currently locked because there is no active domain-update request from the coordinator.</div>
+      <div class="readonly-state"><i class="fa-solid fa-lock"></i>The editor is locked because there is no active team-detail update request from the coordinator.</div>
       {% endif %}
     </div>
   </section>
 </div>
 </main>
 <script>
-const domainForm=document.getElementById('domainUpdateForm');
-if(domainForm){
-  domainForm.addEventListener('submit',function(event){
-    const selected=document.getElementById('domain').value;
-    if(!selected){event.preventDefault();return;}
-    const button=document.getElementById('saveDomain');
+const teamUpdateForm=document.getElementById('teamUpdateForm');
+if(teamUpdateForm){
+  teamUpdateForm.addEventListener('submit',function(event){
+    const domainField=document.getElementById('domain');
+    const classField=document.getElementById('student_class');
+    if(domainField && !domainField.value){event.preventDefault();return;}
+    if(classField && !classField.value.trim()){event.preventDefault();return;}
+    const button=document.getElementById('saveTeamUpdate');
     button.disabled=true;
     button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
   });
