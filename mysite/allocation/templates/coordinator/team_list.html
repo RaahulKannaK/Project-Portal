@@ -938,6 +938,7 @@
                                                 data-team-id="{{ t.id }}"
                                                 data-title="{{ t.project_title|default:''|escape }}"
                                                 data-domain="{{ t.domain|default:''|escape }}"
+                                                data-class="{{ t.student_class|default:''|escape }}"
                                                 data-members="{{ t.members|default:''|escape }}"
                                                 data-url="{% url 'coordinator_edit_team' t.id %}">
                                             <i class="fas fa-pen-to-square"></i> Edit Details
@@ -1069,7 +1070,10 @@
                             <input type="text" name="project_title" id="editTeamTitle" maxlength="255" required>
                         </label>
                         <label>Project domain
-                            <input type="text" name="domain" id="editTeamDomain" required>
+                            <input type="text" name="domain" id="editTeamDomain" maxlength="100" required>
+                        </label>
+                        <label>Class / Section
+                            <input type="text" name="student_class" id="editTeamClass" maxlength="50" placeholder="e.g. III CSE A" required>
                         </label>
                     </div>
                     <label class="edit-team-roster-label" for="editTeamMembers">Team registration numbers</label>
@@ -1180,9 +1184,10 @@
         let activeEditTeamButton = null;
         function openTeamDetailsEditor(button) {
             activeEditTeamButton = button;
-            document.getElementById('editTeamSubheading').textContent = 'Team #' + button.dataset.teamId + ' · Edit project title, domain and members';
+            document.getElementById('editTeamSubheading').textContent = 'Team #' + button.dataset.teamId + ' · Edit title, class, domain and members';
             document.getElementById('editTeamTitle').value = button.dataset.title || '';
             document.getElementById('editTeamDomain').value = button.dataset.domain || '';
+            document.getElementById('editTeamClass').value = button.dataset.class || '';
             document.getElementById('editTeamMembers').value = (button.dataset.members || '').replace(/[,;|]+/g, '\\n');
             const feedback = document.getElementById('editTeamFeedback');
             feedback.className = 'edit-team-feedback';
@@ -1225,6 +1230,7 @@
                 if (row) {
                     row.dataset.project = result.project_title;
                     row.children[1].textContent = result.project_title;
+                    row.children[2].textContent = result.student_class || '—';
                     row.children[3].querySelector('.domain').textContent = result.domain || '[Not Set]';
                     row.children[4].textContent = result.members || '';
                     row.children[5].textContent = result.member_names || '';
@@ -1248,6 +1254,7 @@
                     if (modify) modify.disabled = false;
                     activeEditTeamButton.dataset.title = result.project_title;
                     activeEditTeamButton.dataset.domain = result.domain;
+                    activeEditTeamButton.dataset.class = result.student_class;
                     activeEditTeamButton.dataset.members = result.members;
                 }
                 closeTeamDetailsEditor();
