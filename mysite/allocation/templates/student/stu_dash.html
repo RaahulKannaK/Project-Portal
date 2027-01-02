@@ -556,6 +556,25 @@ body{
   width:100%;
 }
 
+
+/* Animated latest-news ticker */
+.latest-news-bar{display:flex;align-items:center;gap:0;min-height:54px;border-radius:14px;overflow:hidden;position:relative;margin:0 0 24px;box-shadow:0 6px 20px rgba(30,20,60,.08)}
+.latest-news-label{align-self:stretch;display:flex;align-items:center;gap:9px;padding:0 17px;font-size:.72rem;font-weight:800;letter-spacing:.09em;white-space:nowrap;z-index:2}
+.latest-news-window{flex:1;min-width:0;overflow:hidden;position:relative}
+.latest-news-track{display:flex;align-items:center;width:max-content;min-width:100%;animation:latestNewsScroll 34s linear infinite}
+.latest-news-bar:hover .latest-news-track{animation-play-state:paused}
+.latest-news-group{display:flex;align-items:center;flex-shrink:0;gap:30px;padding-right:30px}
+.latest-news-item{display:inline-flex;align-items:center;gap:9px;white-space:nowrap;font-size:.82rem;font-weight:600}
+.latest-news-item .news-kind{font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:4px 8px;border-radius:20px}
+.latest-news-item .news-countdown{font-variant-numeric:tabular-nums;font-weight:800}
+@keyframes latestNewsScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.announcement-countdown-wrap{margin-top:13px;padding:12px 14px;border-radius:12px;background:#fff8e8;border:1px solid #f6dfaa;color:#754b08}
+.announcement-countdown-wrap small{display:block;font-size:.67rem;text-transform:uppercase;letter-spacing:.07em;font-weight:800;opacity:.78;margin-bottom:4px}
+.announcement-countdown{font-weight:800;font-variant-numeric:tabular-nums}
+.announcement-countdown.is-expired{color:#b42318}
+@media(prefers-reduced-motion:reduce){.latest-news-track{animation:none}.latest-news-window{overflow-x:auto}}
+@media(max-width:600px){.latest-news-label{padding:0 11px;font-size:.65rem}.latest-news-bar{min-height:49px}.latest-news-item{font-size:.75rem}}
+
 </style>
 </head>
 
@@ -623,12 +642,25 @@ body{
     </div>
   </div>
 
-  <div class="mb-4 p-3 rounded-3" style="background:#eef1ff;border-left:4px solid var(--primary);overflow:hidden">
-    <div class="d-flex align-items-center gap-2 mb-1"><i class="fas fa-bullhorn text-primary"></i><strong class="small">LATEST UPDATES</strong></div>
-    <div class="small text-dark">
-      {% for status in announcements|slice:":5" %}
-        <span class="me-4">• {{ status.announcement.title }}{% if status.announcement.deadline_date %} — Deadline {{ status.announcement.deadline_date }}{% endif %}</span>
-      {% empty %}<span class="text-muted">No new announcements.</span>{% endfor %}
+  <div class="latest-news-bar" style="background:#eef1ff;border:1px solid #dfe4ff;color:#27245c" aria-label="Latest announcements">
+    <div class="latest-news-label" style="background:linear-gradient(135deg,#4936a8,#7665dc);color:#fff"><i class="fas fa-bullhorn"></i> LATEST NEWS</div>
+    <div class="latest-news-window">
+      <div class="latest-news-track">
+        {% for copy in "12" %}
+        <div class="latest-news-group" {% if forloop.last %}aria-hidden="true"{% endif %}>
+          {% for status in announcements|slice:":10" %}
+            <span class="latest-news-item">
+              <span class="news-kind" style="background:{% if status.announcement.ann_type == 'deadline' %}#fff0cf;color:#895600{% elif status.announcement.ann_type == 'schedule' %}#dff4ff;color:#075985{% else %}#e9e5ff;color:#5140a5{% endif %}">{{ status.announcement.ann_type|title }}</span>
+              <span>{{ status.announcement.title }}</span>
+              {% if status.announcement.ann_type == "deadline" and status.announcement.deadline_date %}
+                <span class="news-countdown" data-deadline-date="{{ status.announcement.deadline_date|date:'Y-m-d' }}" data-deadline-time="{{ status.announcement.deadline_time|time:'H:i:s'|default:'23:59:59' }}">Calculating deadline…</span>
+              {% endif %}
+              <i class="fas fa-circle" style="font-size:4px;opacity:.35"></i>
+            </span>
+          {% empty %}<span class="latest-news-item text-muted">No announcements at the moment.</span>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
     </div>
   </div>
 
@@ -754,6 +786,12 @@ body{
           </div>
           {% endif %}
           
+          {% if status.announcement.ann_type == "deadline" and status.announcement.deadline_date %}
+          <div class="announcement-countdown-wrap">
+            <small><i class="fas fa-hourglass-half me-1"></i>Time remaining</small>
+            <span class="announcement-countdown" data-deadline-date="{{ status.announcement.deadline_date|date:'Y-m-d' }}" data-deadline-time="{{ status.announcement.deadline_time|time:'H:i:s'|default:'23:59:59' }}">Calculating…</span>
+          </div>
+          {% endif %}
           {% if status.acknowledged_at %}
           <div class="panel-meta-item" style="border-left-color: #28a745;">
             <div class="panel-meta-label" style="color: #28a745;">Acknowledged On</div>
@@ -895,6 +933,25 @@ overviewLink.addEventListener('click', (e)=>{
   e.preventDefault();
   showDashboard();
 });
+
+
+function updateAnnouncementCountdowns(){
+  const now=Date.now();
+  document.querySelectorAll('[data-deadline-date][data-deadline-time]').forEach(function(node){
+    const date=node.dataset.deadlineDate, time=node.dataset.deadlineTime || '23:59:59';
+    const target=new Date(date+'T'+time).getTime();
+    if(!Number.isFinite(target)){node.textContent='Deadline time unavailable';return;}
+    const remaining=target-now;
+    if(remaining<=0){node.textContent='Deadline passed';node.classList.add('is-expired');return;}
+    const days=Math.floor(remaining/86400000);
+    const hours=Math.floor((remaining%86400000)/3600000);
+    const minutes=Math.floor((remaining%3600000)/60000);
+    const seconds=Math.floor((remaining%60000)/1000);
+    node.textContent=(days?days+'d ':'')+hours+'h '+minutes+'m '+seconds+'s left';
+  });
+}
+updateAnnouncementCountdowns();
+setInterval(updateAnnouncementCountdowns,1000);
 
 // Slide Panel Functions
 function openAnnouncementsPanel() {
