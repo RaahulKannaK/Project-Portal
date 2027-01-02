@@ -5165,10 +5165,16 @@ def coordinator_edit_team(request, team_id):
 
     team = get_object_or_404(Team, id=team_id)
     member_ids = [part.strip() for part in re.split(r"[,;|\n\r]+", team.members or "") if part.strip()]
+    form_project_title = team.project_title or ""
+    form_domain = team.domain or ""
+    member_ids_text = "\n".join(member_ids)
     if request.method == "POST":
         project_title = request.POST.get("project_title", "").strip()
         domain = request.POST.get("domain", "").strip()
         submitted_members = request.POST.get("members", "")
+        form_project_title = project_title
+        form_domain = domain
+        member_ids_text = submitted_members
         new_member_ids = [part.strip() for part in re.split(r"[,;|\n\r]+", submitted_members) if part.strip()]
         new_member_ids = list(dict.fromkeys(new_member_ids))
         roster_changed = new_member_ids != member_ids
@@ -5235,7 +5241,9 @@ def coordinator_edit_team(request, team_id):
 
     return render(request, "coordinator/edit_team_details.html", {
         "team": team,
-        "member_ids_text": "\n".join(member_ids),
+        "form_project_title": form_project_title,
+        "form_domain": form_domain,
+        "member_ids_text": member_ids_text,
     })
 
 def student_update_team(request):
