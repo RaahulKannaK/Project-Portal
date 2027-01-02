@@ -739,6 +739,46 @@
         .table-card{padding:15px;border-radius:16px;}
     }
 
+
+    /* Keep all three coordinator actions aligned in a single row. */
+    .table-responsive-wrapper { overflow-x:auto; }
+    #teamTable { min-width:1360px; }
+    #teamTable th:last-child { min-width:365px; }
+    #teamTable td:last-child { min-width:365px; }
+    .action-btns {
+        display:flex;
+        flex-wrap:nowrap !important;
+        align-items:center;
+        justify-content:center;
+        gap:7px;
+        min-width:345px;
+        white-space:nowrap;
+    }
+    .action-btns .btn-approve,
+    .action-btns .btn-modify,
+    .action-btns a.btn-modify {
+        flex:0 0 auto;
+        min-height:40px;
+        padding:9px 11px;
+        font-size:.69rem;
+        line-height:1;
+        white-space:nowrap;
+        border-radius:9px;
+    }
+    .action-btns a.btn-modify {
+        background:#0b5944;
+        color:#fff;
+        border:1px solid #0b5944;
+    }
+    .action-btns a.btn-modify:hover {
+        background:#073b2e;
+        border-color:#073b2e;
+    }
+    @media(max-width:700px) {
+        #teamTable { min-width:1360px; }
+        .action-btns { justify-content:flex-start; }
+    }
+
 </style>
 </head>
 <body>
