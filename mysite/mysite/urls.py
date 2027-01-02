@@ -77,7 +77,7 @@ from allocation.views import (
     upload_student_csv, upload_mentor_csv, upload_hod_csv, download_csv_template, dynamic_csv_import,
     
     # ---------------- Announcements & Results ----------------
-    student_result_view, mentor_result_view, acknowledge_announcement, mark_student_notifications_seen,
+    student_result_view, mentor_result_view, acknowledge_announcement, mark_student_notifications_seen, mark_mentor_notifications_seen,
 )
 
 # Import for serving media files
@@ -257,6 +257,7 @@ urlpatterns = [
     path("mentor/my-teams/", mentor_result_view, name="mentor_teams"),
     path("student/ack/<int:status_id>/", acknowledge_announcement, name="ack_announcement"),
     path("student/notifications/seen/", mark_student_notifications_seen, name="student_notifications_seen"),
+    path("mentor/notifications/seen/", mark_mentor_notifications_seen, name="mentor_notifications_seen"),
 ]
 
 # Serve media files in debug
