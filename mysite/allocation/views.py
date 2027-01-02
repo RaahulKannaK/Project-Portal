@@ -5240,7 +5240,7 @@ def coordinator_edit_team(request, team_id):
 
     return render(request, "coordinator/edit_team_details.html", {
         "team": team,
-        "member_ids_text": "\\n".join(member_ids),
+        "member_ids_text": "\n".join(member_ids),
     })
 
 def student_update_team(request):
