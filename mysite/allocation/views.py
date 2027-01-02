@@ -211,6 +211,17 @@ def student_dashboard(request):
 from django.views.decorators.http import require_POST
 
 @require_POST
+def mark_student_notifications_seen(request):
+    student_id = request.session.get("student_id")
+    if not student_id:
+        return JsonResponse({"status": "error"}, status=403)
+    updated = AnnouncementStatus.objects.filter(
+        receiver_role="student", receiver_id=student_id, seen_at__isnull=True
+    ).update(seen_at=timezone.now())
+    return JsonResponse({"status": "ok", "updated": updated})
+
+
+@require_POST
 def acknowledge_announcement(request, status_id):
     status = get_object_or_404(
         AnnouncementStatus,
