@@ -286,6 +286,26 @@
     /* View Sections */
     .view-section { display: none; }
     .view-section.active { display: block; }
+
+    /* Mentor announcements drawer — keeps the mentor purple theme */
+    .mentor-announcement-overlay{position:fixed;inset:0;background:rgba(20,10,35,.58);backdrop-filter:blur(3px);opacity:0;visibility:hidden;transition:.28s ease;z-index:2000}
+    .mentor-announcement-overlay.active{opacity:1;visibility:visible}
+    .mentor-announcement-panel{position:fixed;top:0;right:0;width:min(520px,100vw);height:100dvh;background:#fbf9ff;box-shadow:-18px 0 55px rgba(28,12,45,.24);transform:translateX(105%);transition:transform .34s cubic-bezier(.2,.8,.2,1);z-index:2001;display:flex;flex-direction:column}
+    .mentor-announcement-panel.active{transform:translateX(0)}
+    .mentor-panel-head{padding:25px 26px 22px;background:linear-gradient(135deg,#4b087f,#8e45b5 62%,#c7a4e0);color:#fff;position:relative;overflow:hidden}
+    .mentor-panel-head:after{content:'\\f0a1';font-family:'Font Awesome 6 Free';font-weight:900;position:absolute;right:24px;bottom:-22px;font-size:100px;opacity:.09}
+    .mentor-panel-head h4{font-weight:700;margin:0 42px 5px 0}.mentor-panel-head p{margin:0;color:rgba(255,255,255,.78);font-size:.85rem}
+    .mentor-panel-close{position:absolute;right:20px;top:20px;width:38px;height:38px;border:1px solid rgba(255,255,255,.35);border-radius:12px;background:rgba(255,255,255,.15);color:white;z-index:2}
+    .mentor-panel-body{padding:20px 22px;overflow-y:auto;flex:1}
+    .mentor-ann-card{background:#fff;border:1px solid #eee5f6;border-radius:17px;padding:19px;margin-bottom:16px;box-shadow:0 7px 22px rgba(75,8,127,.06);border-left:4px solid #8b42b3}
+    .mentor-ann-card.deadline{border-left-color:#e59b25}.mentor-ann-card.schedule{border-left-color:#2787b8}.mentor-ann-card.instruction{border-left-color:#8b42b3}
+    .mentor-ann-type{display:inline-flex;align-items:center;gap:6px;border-radius:30px;padding:5px 10px;background:#f2e8fa;color:#6a0dad;font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+    .mentor-ann-card h5{color:#32134b;font-size:1.02rem;font-weight:700;margin:12px 0 8px;line-height:1.4}.mentor-ann-message{color:#4b4651;font-size:.9rem;line-height:1.65;white-space:normal;overflow-wrap:anywhere}
+    .mentor-ann-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px;margin-top:15px}.mentor-ann-meta-item{background:#f8f4fc;border:1px solid #eee7f4;border-radius:11px;padding:10px 12px}.mentor-ann-meta-item small{display:block;color:#8a7898;text-transform:uppercase;font-size:.65rem;font-weight:800;letter-spacing:.06em;margin-bottom:3px}.mentor-ann-meta-item strong{display:block;color:#39234b;font-size:.82rem;font-weight:600}
+    .mentor-ann-pdf{margin-top:15px;padding:13px;background:#fff8f8;border:1px solid #f4dddd;border-radius:13px}.mentor-ann-pdf iframe{display:block;width:100%;height:260px;border:0;border-radius:9px;background:white}.mentor-pdf-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}.mentor-pdf-download{background:#6a0dad;color:white;border:0;border-radius:9px;padding:8px 12px;text-decoration:none;font-size:.8rem;font-weight:700}.mentor-pdf-download:hover{background:#4b087f;color:white}
+    .mentor-panel-foot{padding:14px 22px;background:#fff;border-top:1px solid #eee7f4}.mentor-panel-back{width:100%;border:1px solid #6a0dad;border-radius:11px;padding:11px;background:#f4eafa;color:#5a0a91;font-weight:700}.mentor-panel-back:hover{background:#6a0dad;color:white}
+    body.mentor-panel-open{overflow:hidden}
+    @media(max-width:575px){.mentor-panel-head{padding:22px 20px}.mentor-panel-body{padding:15px}.mentor-ann-card{padding:15px}.mentor-ann-pdf iframe{height:220px}}
   </style>
 </head>
 
@@ -324,10 +344,10 @@
       </div>
 
       <div class="d-flex align-items-center gap-3">
-        <a href="{% url 'mentor_announcements' %}" class="more-options-btn position-relative text-decoration-none" aria-label="Open notifications" title="Notifications">
+        <button type="button" onclick="openAnnouncementsPanel()" class="more-options-btn position-relative" aria-label="Open notifications" title="Notifications">
           <i class="fas fa-bell"></i>
           {% if unread_announcement_count %}<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">{{ unread_announcement_count }}</span>{% endif %}
-        </a>
+        </button>
         <div class="dropdown">
         <button class="more-options-btn dropdown-toggle" type="button" data-bs-toggle="dropdown">
           <i class="fas fa-user-circle"></i>
@@ -368,7 +388,7 @@
           <i class="fas fa-bullhorn"></i>
           <h6>Announcements & Circulars</h6>
           <p>Read official updates and preview or download shared PDF circulars.</p>
-          <a href="{% url 'mentor_announcements' %}" class="glass-button">View Announcements <span class="badge bg-light text-dark ms-1">{{ announcement_count|default:"0" }}</span></a>
+          <button type="button" class="glass-button" onclick="openAnnouncementsPanel()">View Announcements <span class="badge bg-light text-dark ms-1">{{ announcement_count|default:"0" }}</span></button>
         </div>
 
         <div class="main-card gradient-mixed">
@@ -875,9 +895,68 @@
   </div>
 </div>
 
+<!-- Announcements drawer: opens over the mentor dashboard, without navigating away -->
+<div class="mentor-announcement-overlay" id="mentorAnnouncementOverlay" onclick="closeAnnouncementsPanel()" aria-hidden="true"></div>
+<aside class="mentor-announcement-panel" id="mentorAnnouncementPanel" role="dialog" aria-modal="true" aria-labelledby="mentorAnnouncementTitle" aria-hidden="true">
+  <div class="mentor-panel-head">
+    <button type="button" class="mentor-panel-close" onclick="closeAnnouncementsPanel()" aria-label="Close announcements"><i class="fas fa-times"></i></button>
+    <div class="small text-uppercase fw-bold mb-1" style="letter-spacing:.12em;opacity:.78">Mentor workspace</div>
+    <h4 id="mentorAnnouncementTitle"><i class="fas fa-bullhorn me-2"></i>Announcements & Circulars</h4>
+    <p>Important updates, deadlines, schedules and official circulars.</p>
+  </div>
+  <div class="mentor-panel-body">
+    {% for status in announcements %}
+      <article class="mentor-ann-card {{ status.announcement.ann_type|lower }}" id="mentor-announcement-{{ status.id }}">
+        <span class="mentor-ann-type"><i class="fas {% if status.announcement.ann_type == 'deadline' %}fa-hourglass-half{% elif status.announcement.ann_type == 'schedule' %}fa-calendar-check{% else %}fa-circle-info{% endif %}"></i>{{ status.announcement.get_ann_type_display }}</span>
+        <h5>{{ status.announcement.title }}</h5>
+        {% if status.announcement.message %}<div class="mentor-ann-message">{{ status.announcement.message|linebreaksbr }}</div>{% endif %}
+        <div class="mentor-ann-meta">
+          <div class="mentor-ann-meta-item"><small><i class="far fa-clock me-1"></i>Posted</small><strong>{{ status.announcement.created_at|date:"d M Y, h:i A" }}</strong></div>
+          {% if status.announcement.deadline_date %}<div class="mentor-ann-meta-item"><small><i class="fas fa-hourglass-end me-1"></i>Deadline</small><strong>{{ status.announcement.deadline_date }}{% if status.announcement.deadline_time %} · {{ status.announcement.deadline_time }}{% endif %}</strong></div>{% endif %}
+          {% if status.announcement.schedule_date %}<div class="mentor-ann-meta-item"><small><i class="fas fa-calendar-day me-1"></i>Schedule</small><strong>{{ status.announcement.schedule_date }}{% if status.announcement.schedule_time %} · {{ status.announcement.schedule_time }}{% endif %}</strong></div>{% endif %}
+          {% if status.announcement.venue %}<div class="mentor-ann-meta-item"><small><i class="fas fa-location-dot me-1"></i>Venue</small><strong>{{ status.announcement.venue }}</strong></div>{% endif %}
+        </div>
+        {% if status.announcement.circular_pdf %}
+          <div class="mentor-ann-pdf">
+            <div class="mentor-pdf-actions"><strong class="small"><i class="fas fa-file-pdf text-danger me-2"></i>Attached Circular</strong><a class="mentor-pdf-download" href="{{ status.announcement.circular_pdf.url }}" download><i class="fas fa-download me-1"></i>Download PDF</a></div>
+            <iframe src="{{ status.announcement.circular_pdf.url }}" title="Circular PDF preview" loading="lazy"></iframe>
+          </div>
+        {% endif %}
+        <div class="small text-muted mt-3"><i class="fas fa-user-shield me-1"></i>Shared by {{ status.announcement.created_by_name|default:"Coordinator" }}</div>
+      </article>
+    {% empty %}
+      <div class="text-center py-5"><i class="fas fa-inbox fa-3x mb-3" style="color:#c7a4e0"></i><h5 class="fw-bold" style="color:#4b087f">No announcements yet</h5><p class="text-muted small">New announcements and circulars shared with you will appear here.</p></div>
+    {% endfor %}
+  </div>
+  <div class="mentor-panel-foot"><button type="button" class="mentor-panel-back" onclick="closeAnnouncementsPanel()"><i class="fas fa-arrow-left me-2"></i>Back to Dashboard</button></div>
+</aside>
+
 <!-- JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+
+  // In-dashboard announcements drawer (same interaction as the student dashboard).
+  function openAnnouncementsPanel() {
+    const panel = document.getElementById('mentorAnnouncementPanel');
+    const overlay = document.getElementById('mentorAnnouncementOverlay');
+    panel.classList.add('active'); overlay.classList.add('active');
+    panel.setAttribute('aria-hidden','false'); overlay.setAttribute('aria-hidden','false');
+    document.body.classList.add('mentor-panel-open');
+    const badge = document.querySelector('.top-header .more-options-btn .badge');
+    if (badge) badge.remove();
+    fetch('{% url "mentor_notifications_seen" %}', {
+      method:'POST', headers:{'X-CSRFToken':getCookie('csrftoken'),'X-Requested-With':'XMLHttpRequest'}
+    }).catch(() => {});
+  }
+  function closeAnnouncementsPanel() {
+    document.getElementById('mentorAnnouncementPanel').classList.remove('active');
+    document.getElementById('mentorAnnouncementOverlay').classList.remove('active');
+    document.getElementById('mentorAnnouncementPanel').setAttribute('aria-hidden','true');
+    document.getElementById('mentorAnnouncementOverlay').setAttribute('aria-hidden','true');
+    document.body.classList.remove('mentor-panel-open');
+  }
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeAnnouncementsPanel(); });
+
   // Section toggle
   const overviewBtn = document.getElementById("overview-btn");
   const reviewBtn = document.getElementById("review-btn");
