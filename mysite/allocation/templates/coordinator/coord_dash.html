@@ -441,6 +441,16 @@
       color: #666;
     }
 
+
+    /* Review Centre: clear sections, compact stage cards and readable tracking */
+    .review-hub{padding:clamp(16px,2.5vw,30px)}
+    .review-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:24px 28px;border-radius:18px;background:linear-gradient(120deg,#073b32,#176d5a);color:#fff}
+    .review-hero h3{font-weight:700}.review-hero p{color:#d4eee7}.review-eyebrow{font-size:.68rem;letter-spacing:1.8px;font-weight:700;color:#a9e5d5}.review-hero-icon{font-size:2.8rem;color:#b5e8dc;opacity:.8}
+    .review-nav-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.review-nav-card{display:flex;align-items:center;gap:13px;padding:16px;border:1px solid #dce9e5;border-radius:13px;background:#fff;color:#123d34;text-decoration:none}.review-nav-card:hover{border-color:#398a75;background:#f5fbf8}.review-nav-card strong,.review-nav-card small{display:block}.review-nav-card small{color:#71817c;margin-top:3px}.review-nav-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#e4f4ee;color:#14745b}.review-nav-icon.tracking{background:#eaf0ff;color:#4267b2}
+    .review-section-block{scroll-margin-top:15px}.review-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0 18px}.review-section-heading>div{position:relative;padding-left:48px}.review-section-heading h4{font-weight:700;margin:0 0 4px;color:#143c33}.review-section-heading p{margin:0;color:#73817d;font-size:.88rem}.review-step{position:absolute;left:0;top:2px;width:34px;height:34px;border-radius:10px;background:#e7f4ef;color:#176d58;display:grid;place-items:center;font-weight:800;font-size:.8rem}.review-count{white-space:nowrap;background:#edf5f2;color:#176d58;padding:7px 12px;border-radius:20px;font-size:.78rem;font-weight:700}
+    .review-create-stage,.review-stage-card,.review-deadline-card{background:#fff;border:1px solid #e1e9e6;border-radius:13px;overflow:hidden}.review-create-stage>summary,.review-stage-card>summary,.review-deadline-card>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:13px;padding:16px}.review-create-stage>summary::-webkit-details-marker,.review-stage-card>summary::-webkit-details-marker,.review-deadline-card>summary::-webkit-details-marker{display:none}.review-create-stage>summary{color:#176d58;font-weight:700}.review-stage-card[open],.review-deadline-card[open]{border-color:#b8d9ce;box-shadow:0 5px 18px rgba(20,70,55,.06)}.stage-number{width:38px;height:38px;flex:0 0 38px;border-radius:11px;display:grid;place-items:center;background:#eaf5f1;color:#176d58;font-weight:800}.stage-summary-text,.deadline-summary-text{flex:1;min-width:0}.stage-summary-text strong,.stage-summary-text small,.deadline-summary-text strong,.deadline-summary-text small{display:block}.stage-summary-text small,.deadline-summary-text small{color:#77847f;font-size:.76rem;margin-top:3px}.stage-summary-action{white-space:nowrap;color:#176d58;font-size:.8rem;font-weight:700}.review-stage-card[open] .stage-summary-action i,.review-deadline-card[open] .stage-summary-action i{transform:rotate(180deg)}.review-stage-body,.review-deadline-body{padding:0 16px 17px;border-top:1px solid #edf1ef}.review-document-row{display:flex;align-items:center;gap:10px;padding:12px 3px;border-bottom:1px solid #eef2f0}.document-type-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#f0f5ff;color:#5575b7}.document-main{flex:1;min-width:100px}.document-main strong,.document-main small{display:block}.document-main small{font-size:.73rem;color:#84908c;margin-top:2px}.review-add-document{background:#f7faf9;border:1px dashed #c9d9d3;border-radius:10px;padding:12px}.review-add-document>summary{cursor:pointer;color:#176d58;font-weight:700;font-size:.86rem}.review-note{font-size:.8rem;color:#657770;background:#f0f7f4;padding:12px 14px;border-radius:9px;margin-top:14px}
+    .review-search-wrap{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #dce7e2;border-radius:12px;padding:8px 12px}.review-search-wrap>i{color:#71877e}.review-search-wrap input{border:0!important;box-shadow:none!important;padding:7px}.review-search-wrap>span{white-space:nowrap}.deadline-icon{width:40px;height:40px;flex:0 0 40px;border-radius:12px;background:#fff3df;color:#b7791f;display:grid;place-items:center}.deadline-date{text-align:right;min-width:90px}.deadline-date strong,.deadline-date small,.deadline-progress strong,.deadline-progress small{display:block}.deadline-date small,.deadline-progress small{font-size:.73rem;color:#7d8984}.deadline-progress{text-align:center;min-width:68px;padding:5px 10px;background:#f1f7f4;border-radius:9px;color:#176d58}.deadline-meta{display:flex;flex-wrap:wrap;gap:18px;padding:13px 0;color:#5c7068;font-size:.8rem}.review-progress{height:7px;background:#edf2ef;border-radius:10px}.review-progress .progress-bar{background:#269575;border-radius:10px}.review-status-table thead th{font-size:.72rem;text-transform:uppercase;letter-spacing:.4px;color:#71817a;background:#f5f8f6;border:0;padding:11px}.review-status-table tbody td{padding:11px;font-size:.85rem;border-color:#edf1ef}.review-status-table tbody td:first-child{max-width:440px;overflow-wrap:anywhere}.status-chip{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 10px;font-size:.75rem;font-weight:700}.status-chip.submitted{background:#e6f6ee;color:#18784e}.status-chip.pending{background:#fff1e9;color:#b4532a}.review-empty{text-align:center;padding:35px 15px;border:1px dashed #cbdad4;border-radius:14px;background:#fff}.review-empty>i{font-size:2rem;color:#70a895}.review-empty h5{margin-top:12px;color:#21483d}.review-empty p{color:#71817a}
+    @media(max-width:700px){.review-nav-cards{grid-template-columns:1fr}.review-hero{padding:18px}.review-hero-icon{font-size:2rem}.review-section-heading{align-items:flex-start}.review-section-heading p{max-width:250px}.review-stage-card>summary,.review-deadline-card>summary{flex-wrap:wrap;padding:13px}.deadline-date{margin-left:53px;text-align:left}.deadline-progress{margin-left:auto}.review-document-row{flex-wrap:wrap}.document-main{min-width:calc(100% - 55px)}.review-document-row>.badge{margin-left:44px}.review-search-wrap>span{display:none}}
     .menu-toggle {
       display: none;
     }
@@ -1261,81 +1271,77 @@
       </div>
 
       <div id="reviews" class="section">
-        <div class="form-section">
-          <h4 class="mb-2"><i class="fas fa-clipboard-check me-2"></i>Review Configuration</h4>
-          <p class="text-muted">Create review stages and manage document requirements. Disabling a requirement does not delete previously uploaded files.</p>
-          <div class="card p-3 mb-4">
-            <h5>Create Review Stage</h5>
-            <form method="post" class="row g-2">{% csrf_token %}
-              <input type="hidden" name="action" value="save_review_stage">
-              <div class="col-md-5"><label class="form-label">Stage name</label><input class="form-control" name="stage_name" placeholder="e.g. First Review" required></div>
-              <div class="col-md-4"><label class="form-label">Unique key</label><input class="form-control" name="stage_slug" placeholder="e.g. first-review" pattern="[a-z0-9-]+" required></div>
-              <div class="col-md-3 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit">Save Stage</button></div>
-            </form>
+        <div class="form-section review-hub">
+          <div class="review-hero mb-4">
+            <div><span class="review-eyebrow">COORDINATOR WORKSPACE</span><h3 class="mb-1"><i class="fas fa-clipboard-check me-2"></i>Review Centre</h3><p class="mb-0">Configure what teams submit, then track progress against published deadlines.</p></div>
+            <div class="review-hero-icon"><i class="fas fa-list-check"></i></div>
           </div>
-          {% for stage in review_stages %}
-          <div class="card p-3 mb-3">
-            <h5>{{ stage.name }} <small class="text-muted">({{ stage.slug }})</small></h5>
-            <div class="table-responsive"><table class="table table-sm align-middle">
-              <thead><tr><th>Document</th><th>Key</th><th>Required</th><th>Extensions</th><th>Status</th><th></th></tr></thead><tbody>
-              {% for requirement in stage.document_requirements.all %}
-              <tr><td>{{ requirement.name }}</td><td>{{ requirement.key }}</td><td>{{ requirement.is_required|yesno:"Yes,No" }}</td><td>{{ requirement.allowed_extensions }}</td><td>{% if requirement.is_active %}Active{% else %}Disabled{% endif %}</td><td><div class="d-flex gap-2"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_review_document"><input type="hidden" name="requirement_id" value="{{ requirement.id }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% if requirement.is_active %}Disable{% else %}Enable{% endif %}</button></form><form method="post" onsubmit="return confirm('Delete this document requirement? Existing uploaded files will be kept.')">{% csrf_token %}<input type="hidden" name="action" value="delete_review_document"><input type="hidden" name="requirement_id" value="{{ requirement.id }}"><button class="btn btn-sm btn-outline-danger" type="submit"><i class="fas fa-trash"></i> Delete</button></form></div></td></tr>
-              {% empty %}<tr><td colspan="6" class="text-muted">No requirements configured.</td></tr>{% endfor %}
-              </tbody></table></div>
-            <form method="post" class="row g-2 border-top pt-3">{% csrf_token %}
-              <input type="hidden" name="action" value="save_review_document"><input type="hidden" name="stage_id" value="{{ stage.id }}">
-              <div class="col-md-3"><label class="form-label">Document name</label><input class="form-control" name="document_name" placeholder="Coding Report" required></div>
-              <div class="col-md-2"><label class="form-label">Key</label><input class="form-control" name="document_key" placeholder="coding-report" pattern="[a-z0-9-]+" required></div>
-              <div class="col-md-3"><label class="form-label">Allowed extensions</label><input class="form-control" name="allowed_extensions" value="pdf,ppt,pptx,doc,docx"></div>
-              <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_required" checked id="required-{{ stage.id }}"><label class="form-check-label" for="required-{{ stage.id }}">Required</label></div></div>
-              <div class="col-md-2 d-flex align-items-end"><button class="btn btn-success w-100" type="submit">Add / Update</button></div>
-            </form>
+
+          <div class="review-nav-cards mb-4">
+            <a href="#reviewSetup" class="review-nav-card"><span class="review-nav-icon"><i class="fas fa-sliders"></i></span><span><strong>Review Setup</strong><small>Stages and document rules</small></span><i class="fas fa-arrow-right ms-auto"></i></a>
+            <a href="#reviewTracking" class="review-nav-card"><span class="review-nav-icon tracking"><i class="fas fa-chart-simple"></i></span><span><strong>Submission Tracking</strong><small>Deadline-wise team progress</small></span><i class="fas fa-arrow-right ms-auto"></i></a>
           </div>
-          {% empty %}<div class="alert alert-info">No review stages configured yet. Create the stages used by your department.</div>{% endfor %}
-          <hr class="my-4">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <div><h4 class="mb-1"><i class="fas fa-chart-line me-2"></i>Review Status</h4><p class="text-muted mb-0">Deadlines and document scope are taken directly from your published announcements.</p></div>
-          </div>
-          {% for status in review_deadline_status %}
-            <div class="card p-3 mb-3 border-start border-4 border-primary">
-              {% with item=status.announcement %}
-              <div class="d-flex justify-content-between flex-wrap gap-2">
-                <div><span class="badge text-bg-warning">Deadline</span> <strong class="ms-1">{{ item.title }}</strong>
-                  <div class="small text-muted mt-1">{{ item.review_stage }}{% if item.review_document_name %} · {{ item.review_document_name }}{% else %} · All active required documents{% endif %}</div>
+
+          <section id="reviewSetup" class="review-section-block">
+            <div class="review-section-heading"><div><span class="review-step">01</span><h4>Review Setup</h4><p>Create stages and decide which documents each team must submit.</p></div><span class="review-count">{{ review_stages|length }} stages</span></div>
+            <details class="review-create-stage mb-3"><summary><i class="fas fa-plus-circle me-2"></i>Create a new review stage <span class="small text-muted ms-2">Open to add</span></summary>
+              <form method="post" class="row g-3 pt-3">{% csrf_token %}<input type="hidden" name="action" value="save_review_stage">
+                <div class="col-md-5"><label class="form-label">Stage name</label><input class="form-control" name="stage_name" placeholder="e.g. First Review" required></div>
+                <div class="col-md-4"><label class="form-label">Unique key</label><input class="form-control" name="stage_slug" placeholder="e.g. first-review" pattern="[a-z0-9-]+" required><div class="form-text">Lowercase letters, numbers and hyphens only.</div></div>
+                <div class="col-md-3 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit"><i class="fas fa-save me-1"></i>Save Stage</button></div>
+              </form>
+            </details>
+
+            {% for stage in review_stages %}
+            <details class="review-stage-card mb-3" {% if forloop.first %}open{% endif %}>
+              <summary><span class="stage-number">{{ forloop.counter|stringformat:"02d" }}</span><span class="stage-summary-text"><strong>{{ stage.name }}</strong><small>{{ stage.document_requirements.count }} configured documents · {{ stage.slug }}</small></span><span class="stage-summary-action">Manage <i class="fas fa-chevron-down ms-1"></i></span></summary>
+              <div class="review-stage-body">
+                {% for requirement in stage.document_requirements.all %}
+                <div class="review-document-row">
+                  <span class="document-type-icon"><i class="fas fa-file-lines"></i></span><div class="document-main"><strong>{{ requirement.name }}</strong><small>{{ requirement.key }} · {{ requirement.allowed_extensions }}</small></div>
+                  <span class="badge {% if requirement.is_active %}text-bg-success{% else %}text-bg-secondary{% endif %}">{% if requirement.is_active %}Active{% else %}Disabled{% endif %}</span>
+                  <span class="badge {% if requirement.is_required %}text-bg-primary{% else %}text-bg-light text-dark{% endif %}">{% if requirement.is_required %}Required{% else %}Optional{% endif %}</span>
+                  <div class="d-flex gap-1">
+                    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_review_document"><input type="hidden" name="requirement_id" value="{{ requirement.id }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% if requirement.is_active %}Disable{% else %}Enable{% endif %}</button></form>
+                    <form method="post" onsubmit="return confirm('Delete this document requirement? Existing uploaded files will be kept.')">{% csrf_token %}<input type="hidden" name="action" value="delete_review_document"><input type="hidden" name="requirement_id" value="{{ requirement.id }}"><button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Delete {{ requirement.name }}"><i class="fas fa-trash"></i></button></form>
+                  </div>
                 </div>
-                <div class="text-end"><strong>{{ item.deadline_date|date:"d M Y" }}</strong><div class="small text-muted">{{ item.deadline_time|time:"h:i A" }}</div><div class="small fw-semibold text-primary deadline-countdown" data-deadline="{{ item.deadline_date|date:'Y-m-d' }}T{{ item.deadline_time|time:'H:i:s' }}">Calculating countdown…</div></div>
+                {% empty %}<p class="text-muted py-3 mb-0">No documents added to this stage yet.</p>{% endfor %}
+                <details class="review-add-document mt-3"><summary><i class="fas fa-plus me-2"></i>Add or update a document requirement</summary>
+                  <form method="post" class="row g-2 pt-3">{% csrf_token %}<input type="hidden" name="action" value="save_review_document"><input type="hidden" name="stage_id" value="{{ stage.id }}">
+                    <div class="col-md-3"><label class="form-label">Document name</label><input class="form-control" name="document_name" placeholder="Coding Report" required></div>
+                    <div class="col-md-2"><label class="form-label">Unique key</label><input class="form-control" name="document_key" placeholder="coding-report" pattern="[a-z0-9-]+" required></div>
+                    <div class="col-md-4"><label class="form-label">Allowed extensions</label><input class="form-control" name="allowed_extensions" value="pdf,ppt,pptx,doc,docx"></div>
+                    <div class="col-md-1 d-flex align-items-end"><div class="form-check pb-2"><input class="form-check-input" type="checkbox" name="is_required" checked id="required-{{ stage.id }}"><label class="form-check-label" for="required-{{ stage.id }}">Required</label></div></div>
+                    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-success w-100" type="submit">Save</button></div>
+                  </form>
+                  <small class="text-muted d-block mt-2">Use the same key to update an existing requirement in this stage.</small>
+                </details>
               </div>
+            </details>
+            {% empty %}<div class="alert alert-info">No review stages yet. Create the first stage to begin.</div>{% endfor %}
+            <div class="review-note"><i class="fas fa-circle-info me-2"></i>Disabling a requirement stops it from being required for new submissions. Previously uploaded files are retained.</div>
+          </section>
+
+          <section id="reviewTracking" class="review-section-block mt-5">
+            <div class="review-section-heading"><div><span class="review-step">02</span><h4>Submission Tracking</h4><p>Each published deadline appears separately. Open a deadline to inspect team-wise submission status.</p></div><span class="review-count">{{ review_deadline_status|length }} deadlines</span></div>
+            <div class="review-search-wrap mb-3"><i class="fas fa-search"></i><input id="reviewTeamSearch" class="form-control" type="search" placeholder="Search a project / team name across the status lists…" oninput="filterReviewTeams()"><span class="small text-muted">Live search</span></div>
+            {% for status in review_deadline_status %}
+            <details class="review-deadline-card mb-3" {% if forloop.first %}open{% endif %}>
+              {% with item=status.announcement %}
+              <summary><span class="deadline-icon"><i class="fas fa-hourglass-half"></i></span><span class="deadline-summary-text"><strong>{{ item.title }}</strong><small>{{ item.review_stage }}{% if item.review_document_name %} · {{ item.review_document_name }}{% else %} · All active required documents{% endif %}</small></span><span class="deadline-date"><strong>{{ item.deadline_date|date:"d M Y" }}</strong><small>{{ item.deadline_time|time:"h:i A" }}</small></span><span class="deadline-progress"><strong>{{ status.submitted }}/{{ status.submitted|add:status.pending }}</strong><small>submitted</small></span><span class="stage-summary-action">View teams <i class="fas fa-chevron-down ms-1"></i></span></summary>
               {% endwith %}
-              <div class="d-flex gap-3 flex-wrap small my-3">
-                <span><strong>{{ status.submitted }}</strong> submitted</span>
-                <span><strong>{{ status.pending }}</strong> pending (see team rows below)</span>
+              <div class="review-deadline-body">
+                <div class="deadline-meta"><span><i class="fas fa-clock me-1"></i><span class="deadline-countdown" data-deadline="{{ status.announcement.deadline_date|date:'Y-m-d' }}T{{ status.announcement.deadline_time|time:'H:i:s' }}">Calculating…</span></span><span><i class="fas fa-check-circle text-success me-1"></i>{{ status.submitted }} submitted</span><span><i class="fas fa-clock text-warning me-1"></i>{{ status.pending }} pending</span></div>
+                <div class="progress review-progress mb-3"><div class="progress-bar" role="progressbar" style="width:{% if status.submitted|add:status.pending %}{% widthratio status.submitted status.submitted|add:status.pending 100 %}{% else %}0{% endif %}%"></div></div>
+                <div class="table-responsive"><table class="table table-hover align-middle review-status-table mb-0"><thead><tr><th>Team / Project</th><th>Required document</th><th>Submission</th></tr></thead><tbody>
+                {% for team in status.teams %}{% if team.checks %}{% for check in team.checks %}<tr class="review-team-row" data-team-name="{{ team.team_name|lower }}"><td>{% if forloop.first %}<strong>{{ team.team_name }}</strong>{% endif %}</td><td>{{ check.name }}</td><td>{% if check.submitted %}<span class="status-chip submitted"><i class="fas fa-check-circle"></i> Submitted</span>{% else %}<span class="status-chip pending"><i class="fas fa-clock"></i> Pending</span>{% endif %}</td></tr>{% endfor %}{% else %}<tr class="review-team-row" data-team-name="{{ team.team_name|lower }}"><td><strong>{{ team.team_name }}</strong></td><td colspan="2" class="text-muted">No active required documents configured for this stage.</td></tr>{% endif %}{% empty %}<tr><td colspan="3" class="text-center text-muted py-4">No teams found for this deadline.</td></tr>{% endfor %}
+                </tbody></table></div>
+                <div class="small text-muted mt-2 review-no-match" style="display:none">No team names match your search.</div>
               </div>
-              <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle mb-0">
-                  <thead><tr><th>Team</th><th>Required document</th><th>Status</th></tr></thead>
-                  <tbody>
-                    {% for team in status.teams %}
-                      {% if team.checks %}
-                        {% for check in team.checks %}
-                          <tr>
-                            {% if forloop.first %}<td rowspan="{{ team.checks|length }}">{{ team.team_name }}</td>{% endif %}
-                            <td>{{ check.name }}</td>
-                            <td>{% if check.submitted %}<span class="badge text-bg-success">Submitted</span>{% else %}<span class="badge text-bg-danger">Not submitted</span>{% endif %}</td>
-                          </tr>
-                        {% endfor %}
-                      {% else %}
-                        <tr><td>{{ team.team_name }}</td><td colspan="2" class="text-muted">No active required documents configured for this stage.</td></tr>
-                      {% endif %}
-                    {% empty %}
-                      <tr><td colspan="3" class="text-muted">No teams found.</td></tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          {% empty %}
-            <div class="alert alert-light border">No review deadlines have been published yet. Create a Deadline announcement and select a review stage/document to have it appear here.</div>
-          {% endfor %}
+            </details>
+            {% empty %}<div class="review-empty"><i class="fas fa-calendar-check"></i><h5>No review deadlines published</h5><p>Create a Deadline announcement and select a review stage or document to track submissions here.</p><button type="button" class="btn btn-outline-primary" onclick="showSection('announce',document.getElementById('announce-btn'))">Create a deadline</button></div>{% endfor %}
+          </section>
         </div>
       </div>
 
@@ -1471,6 +1477,20 @@
       };
       Object.entries(panels).forEach(([key, panel]) => {
         if (panel) panel.style.display = key === tab ? 'block' : 'none';
+      });
+    }
+
+    function filterReviewTeams() {
+      const query = (document.getElementById('reviewTeamSearch')?.value || '').trim().toLowerCase();
+      document.querySelectorAll('.review-deadline-card').forEach(card => {
+        let visible = 0;
+        card.querySelectorAll('.review-team-row').forEach(row => {
+          const match = !query || (row.dataset.teamName || '').includes(query);
+          row.style.display = match ? '' : 'none';
+          if (match) visible++;
+        });
+        const note = card.querySelector('.review-no-match');
+        if (note) note.style.display = visible ? 'none' : 'block';
       });
     }
 
