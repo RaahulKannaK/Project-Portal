@@ -312,7 +312,7 @@
     /* ===== MODIFY MODAL WITH TICK OPTIONS ===== */
     .modal-overlay {
         position: fixed;
-        top: 0; left: 0; right: 0; bottom: 0;
+        inset: 0;
         background: rgba(1, 51, 40, 0.5);
         backdrop-filter: blur(4px);
         display: none;
@@ -320,6 +320,9 @@
         align-items: center;
         z-index: 9999;
         padding: 20px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
     }
 
     .modal-overlay.active {
@@ -332,8 +335,29 @@
         padding: 30px;
         max-width: 550px;
         width: 100%;
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-gutter: stable;
         box-shadow: 0 25px 50px rgba(0,0,0,0.2);
         animation: modalSlide 0.3s ease;
+    }
+    .modal-box::-webkit-scrollbar { width: 8px; }
+    .modal-box::-webkit-scrollbar-thumb { background: #b7c8c3; border-radius: 20px; }
+    .modal-box::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 20px; }
+    .modal-header {
+        position: sticky;
+        top: -30px;
+        z-index: 2;
+        padding: 12px 0;
+        margin-top: -12px;
+        background: #fff;
+    }
+    @media (max-width: 600px) {
+        .modal-overlay { padding: 10px; align-items: flex-start; }
+        .modal-box { max-height: calc(100vh - 20px); padding: 20px; }
+        .modal-header { top: -20px; }
     }
 
     @keyframes modalSlide {
