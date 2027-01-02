@@ -809,7 +809,7 @@ body{
         {% if status.announcement.ann_type == "deadline" %}<div class="announcement-hero"><div class="announcement-hero-icon"><i class="fas fa-hourglass-half"></i></div><div class="announcement-hero-copy"><strong>Deadline tracker</strong><span>Live time remaining until submission closes</span></div></div>{% elif status.announcement.ann_type == "schedule" %}<div class="announcement-hero"><div class="announcement-hero-icon"><i class="fas fa-calendar-check"></i></div><div class="announcement-hero-copy"><strong>Scheduled event</strong><span>Check the event date, time and venue below</span></div></div>{% else %}<div class="announcement-hero"><div class="announcement-hero-icon"><i class="fas fa-list-check"></i></div><div class="announcement-hero-copy"><strong>Action required</strong><span>Read the guidance and follow the coordinator instructions</span></div></div>{% endif %}
         <h5 style="color: var(--primary); margin-bottom: 15px; font-weight: 600;">{{ status.announcement.title }}</h5>
         
-        <p class="panel-description">{{ status.announcement.message|default:"" }}</p>
+        {% if status.announcement.ann_type != "instruction" %}<p class="panel-description">{{ status.announcement.message|default:"" }}</p>{% endif %}
 
         {% if status.announcement.circular_pdf %}
           <div class="mt-3 p-3 rounded-3" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);">
@@ -842,7 +842,7 @@ body{
           
           {% if status.announcement.ann_type == "deadline" and status.announcement.deadline_date %}
           <div class="announcement-countdown-wrap" data-deadline-date="{{ status.announcement.deadline_date|date:'Y-m-d' }}" data-deadline-time="{{ status.announcement.deadline_time|time:'H:i:s'|default:'23:59:59' }}">
-            <div class="deadline-clock-layout"><div class="deadline-clock-face" aria-hidden="true"><span class="deadline-clock-pin"></span></div><div><small><i class="fas fa-satellite-dish me-1"></i>Live countdown</small><div class="deadline-digital"><span class="deadline-unit" data-count-unit="days"><b>--</b><small>Days</small></span><span class="deadline-unit" data-count-unit="hours"><b>--</b><small>Hours</small></span><span class="deadline-unit" data-count-unit="mins"><b>--</b><small>Mins</small></span><span class="deadline-unit" data-count-unit="secs"><b>--</b><small>Secs</small></span></div><div class="deadline-live-label deadline-countdown-value">Calculating…</div></div></div>
+            <div class="deadline-clock-layout"><div class="deadline-clock-face" aria-hidden="true"><span class="deadline-clock-pin"></span></div><div><small><i class="fas fa-satellite-dish me-1"></i>Live countdown</small><div class="deadline-digital"><span class="deadline-unit" data-count-unit="days"><b>--</b><small>Days</small></span><span class="deadline-unit" data-count-unit="hours"><b>--</b><small>Hours</small></span><span class="deadline-unit" data-count-unit="mins"><b>--</b><small>Mins</small></span><span class="deadline-unit" data-count-unit="secs"><b>--</b><small>Secs</small></span></div><div class="deadline-live-label deadline-countdown-value">Updating every second</div></div></div>
           </div>
           {% endif %}
           {% if status.acknowledged_at %}
@@ -1011,6 +1011,7 @@ function updateAnnouncementCountdowns(){
     const units=node.querySelectorAll('[data-count-unit]');
     if(units.length){
       units.forEach(function(unit){const key=unit.dataset.countUnit;const part=parts.find(p=>p[0]===key);if(part)unit.querySelector('b').textContent=String(part[1]).padStart(2,'0');});
+      value.textContent='Live · refreshed every second';
     }else{value.textContent=(days?days+'d ':'')+hours+'h '+minutes+'m '+seconds+'s left';}
   });
 }
