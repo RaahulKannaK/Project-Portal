@@ -2560,7 +2560,7 @@ def create_team(request):
     # Team roster imports and older records may carry a class label that differs
     # from the class inferred at login. Membership is the reliable source of truth.
     def _member_ids(raw_members):
-        return [part.strip() for part in re.split(r"[,;|\\n\\r]+", raw_members or "") if part.strip()]
+        return [part.strip() for part in re.split(r"[,;|\n\r]+", raw_members or "") if part.strip()]
 
     all_teams = list(Team.objects.all().only("id", "project_title", "student_class", "domain", "members", "member_names", "leader_id", "status", "needs_update_problem", "needs_update_domain", "needs_update_members", "modification_reason"))
     used_rolls = []
@@ -5173,12 +5173,12 @@ def coordinator_edit_team(request, team_id):
         return redirect("login")
 
     team = get_object_or_404(Team, id=team_id)
-    member_ids = [part.strip() for part in re.split(r"[,;|\\n\\r]+", team.members or "") if part.strip()]
+    member_ids = [part.strip() for part in re.split(r"[,;|\n\r]+", team.members or "") if part.strip()]
     if request.method == "POST":
         project_title = request.POST.get("project_title", "").strip()
         domain = request.POST.get("domain", "").strip()
         submitted_members = request.POST.get("members", "")
-        new_member_ids = [part.strip() for part in re.split(r"[,;|\\n\\r]+", submitted_members) if part.strip()]
+        new_member_ids = [part.strip() for part in re.split(r"[,;|\n\r]+", submitted_members) if part.strip()]
         new_member_ids = list(dict.fromkeys(new_member_ids))
 
         errors = []
@@ -5203,7 +5203,7 @@ def coordinator_edit_team(request, team_id):
             requested = {sid.casefold() for sid in new_member_ids}
             conflicts = []
             for other in Team.objects.exclude(id=team.id).only("members"):
-                other_ids = [part.strip() for part in re.split(r"[,;|\\n\\r]+", other.members or "") if part.strip()]
+                other_ids = [part.strip() for part in re.split(r"[,;|\n\r]+", other.members or "") if part.strip()]
                 conflicts.extend(sid for sid in other_ids if sid.casefold() in requested)
             if conflicts:
                 errors.append("These students already belong to another team: " + ", ".join(sorted(set(conflicts))))
