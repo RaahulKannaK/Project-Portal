@@ -678,7 +678,7 @@ body{
   <nav class="sidebar-nav">
     <a class="nav-item active" id="overviewLink"><i class="fas fa-home"></i>Overview</a>
     <a href="{% url 'zero_stu' %}" class="nav-item"><i class="fas fa-trophy"></i>Reviews</a>
-    <a href="{% url 'modify_domain' %}" class="nav-item"><i class="fas fa-globe"></i>Modify Domains{% if domain_update_count %}<span class="domain-nav-count">{{ domain_update_count }}</span>{% endif %}</a>
+    <a href="{% url 'modify_domain' %}" class="nav-item"><i class="fas fa-pen-to-square"></i>Modify Team Details{% if domain_update_count %}<span class="domain-nav-count">{{ domain_update_count }}</span>{% endif %}</a>
     <a href="#" class="nav-item"><i class="fas fa-chart-line"></i>Reports</a>
     <a href="#" id="settingsLink" class="nav-item"><i class="fas fa-cog"></i>Settings</a>
   </nav>
