@@ -377,6 +377,21 @@ def mentor_announcements(request):
     })
 
 
+
+@require_POST
+def mark_mentor_notifications_seen(request):
+    """Mark the signed-in mentor's announcement notifications as seen."""
+    mentor_name = request.session.get("mentor_name")
+    username = request.session.get("username")
+    if not mentor_name or not username:
+        return JsonResponse({"success": False, "error": "Mentor session expired."}, status=401)
+
+    updated = AnnouncementStatus.objects.filter(
+        receiver_role="mentor", receiver_id=username, seen_at__isnull=True
+    ).update(seen_at=timezone.now())
+    return JsonResponse({"success": True, "updated": updated})
+
+
 def hod_dashboard(request):
     """Complete HOD Dashboard with full system overview"""
     hod_info = get_hod_session(request)
