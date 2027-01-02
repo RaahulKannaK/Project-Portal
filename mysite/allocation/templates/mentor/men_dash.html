@@ -307,23 +307,41 @@
     body.mentor-panel-open{overflow:hidden}
     @media(max-width:575px){.mentor-panel-head{padding:22px 20px}.mentor-panel-body{padding:15px}.mentor-ann-card{padding:15px}.mentor-ann-pdf iframe{height:220px}}
   
-/* Animated latest-news ticker */
-.latest-news-bar{display:flex;align-items:center;gap:0;min-height:54px;border-radius:14px;overflow:hidden;position:relative;margin:0 0 24px;box-shadow:0 6px 20px rgba(30,20,60,.08)}
-.latest-news-label{align-self:stretch;display:flex;align-items:center;gap:9px;padding:0 17px;font-size:.72rem;font-weight:800;letter-spacing:.09em;white-space:nowrap;z-index:2}
-.latest-news-window{flex:1;min-width:0;overflow:hidden;position:relative}
-.latest-news-track{display:flex;align-items:center;width:max-content;min-width:100%;animation:latestNewsScroll 34s linear infinite}
-.latest-news-bar:hover .latest-news-track{animation-play-state:paused}
-.latest-news-group{display:flex;align-items:center;flex-shrink:0;gap:30px;padding-right:30px}
-.latest-news-item{display:inline-flex;align-items:center;gap:9px;white-space:nowrap;font-size:.82rem;font-weight:600}
-.latest-news-item .news-kind{font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:4px 8px;border-radius:20px}
-.latest-news-item .news-countdown{font-variant-numeric:tabular-nums;font-weight:800}
+/* Interactive, always-moving announcement rail */
+.latest-news-bar{display:flex;align-items:stretch;gap:0;min-height:78px;border-radius:18px;overflow:hidden;position:relative;margin:0 0 25px;box-shadow:0 12px 30px rgba(34,25,75,.10);border:1px solid rgba(120,110,180,.16)}
+.latest-news-label{flex:0 0 174px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 15px;font-size:.72rem;font-weight:850;letter-spacing:.09em;white-space:nowrap;z-index:2}
+.latest-news-label i{font-size:1rem}
+.latest-news-window{flex:1;min-width:0;overflow:hidden;position:relative;display:flex;align-items:center}
+.latest-news-window:before,.latest-news-window:after{content:"";position:absolute;top:0;bottom:0;width:24px;z-index:1;pointer-events:none}
+.latest-news-window:before{left:0;background:linear-gradient(90deg,rgba(248,249,255,.96),transparent)}
+.latest-news-window:after{right:0;background:linear-gradient(270deg,rgba(248,249,255,.96),transparent)}
+.latest-news-track{display:flex;align-items:center;width:max-content;min-width:100%;animation:latestNewsScroll 42s linear infinite;will-change:transform}
+.latest-news-bar:hover .latest-news-track,.latest-news-bar:focus-within .latest-news-track{animation-play-state:paused}
+.latest-news-group{display:flex;align-items:center;flex-shrink:0;gap:12px;padding:10px 12px}
+.latest-news-item{appearance:none;border:1px solid rgba(80,75,130,.12);background:rgba(255,255,255,.94);color:#28264a;border-radius:14px;min-height:56px;display:inline-flex;align-items:center;gap:11px;padding:8px 14px;white-space:nowrap;text-align:left;cursor:pointer;box-shadow:0 3px 10px rgba(40,35,80,.045);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.latest-news-item:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(40,35,80,.11);border-color:rgba(100,85,190,.35)}
+.latest-news-item:focus-visible{outline:3px solid rgba(103,85,210,.35);outline-offset:2px}
+.news-kind{display:block;font-size:.58rem;font-weight:850;text-transform:uppercase;letter-spacing:.07em;margin-bottom:3px;opacity:.8}
+.news-copy{display:flex;flex-direction:column;min-width:100px;max-width:260px;line-height:1.2}
+.news-title{font-size:.78rem;font-weight:800;overflow:hidden;text-overflow:ellipsis}
+.news-meta{font-size:.64rem;font-weight:650;opacity:.68;margin-top:4px}
+.news-countdown{font-size:.7rem;font-weight:850;font-variant-numeric:tabular-nums;color:#985d00;background:#fff3d8;border:1px solid #f6dfaa;border-radius:9px;padding:7px 9px}
+.news-icon{width:39px;height:39px;flex:0 0 39px;border-radius:12px;display:grid;place-items:center;position:relative}
+.news-icon.deadline{background:linear-gradient(145deg,#fff0cb,#ffe2a0);color:#9a6100}
+.news-clock-face{width:25px;height:25px;border:2px solid currentColor;border-radius:50%;position:relative;display:block;background:rgba(255,255,255,.45)}
+.news-clock-face:before{content:"";position:absolute;width:2px;height:8px;background:currentColor;left:10px;top:3px;border-radius:2px;transform-origin:bottom center;animation:newsClockHour 12s linear infinite}
+.news-clock-face:after{content:"";position:absolute;width:2px;height:10px;background:currentColor;left:10px;top:1px;border-radius:2px;transform-origin:bottom center;animation:newsClockSecond 2s steps(60) infinite}
+.news-clock-pin{position:absolute;width:4px;height:4px;background:currentColor;border-radius:50%;left:9px;top:9px;z-index:2}
+.news-icon.schedule{background:linear-gradient(145deg,#dff4ff,#bfe6ff);color:#0874a8;font-size:1.05rem}
+.news-calendar-date{font-size:.68rem;font-weight:900;line-height:1.05;text-align:center}
+.news-calendar-date small{display:block;font-size:.5rem;letter-spacing:.05em;text-transform:uppercase;margin-top:2px}
+.news-icon.instruction{background:linear-gradient(145deg,#eee5ff,#d9c7ff);color:#6840a5;font-size:1.05rem}
+.news-arrow{font-size:.65rem;opacity:.42;margin-left:1px}
 @keyframes latestNewsScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.announcement-countdown-wrap{margin-top:13px;padding:12px 14px;border-radius:12px;background:#fff8e8;border:1px solid #f6dfaa;color:#754b08}
-.announcement-countdown-wrap small{display:block;font-size:.67rem;text-transform:uppercase;letter-spacing:.07em;font-weight:800;opacity:.78;margin-bottom:4px}
-.announcement-countdown{font-weight:800;font-variant-numeric:tabular-nums}
-.announcement-countdown.is-expired{color:#b42318}
-@media(prefers-reduced-motion:reduce){.latest-news-track{animation:none}.latest-news-window{overflow-x:auto}}
-@media(max-width:600px){.latest-news-label{padding:0 11px;font-size:.65rem}.latest-news-bar{min-height:49px}.latest-news-item{font-size:.75rem}}
+@keyframes newsClockSecond{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes newsClockHour{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.latest-news-track{animation:none}.news-clock-face:before,.news-clock-face:after{animation:none}.latest-news-window{overflow-x:auto}}
+@media(max-width:700px){.latest-news-bar{min-height:66px;border-radius:14px}.latest-news-label{flex-basis:54px;padding:0 12px;font-size:0}.latest-news-label i{font-size:1.05rem}.latest-news-item{min-height:49px;padding:7px 10px}.news-copy{max-width:190px}.news-title{font-size:.72rem}.news-countdown{font-size:.62rem;padding:6px 7px}}
 
 
 /* Interactive announcement centre: type-specific visual language */
@@ -422,22 +440,33 @@
       </div>
     </div>
 
-    <div class="latest-news-bar" style="background:#f6eaf7;border:1px solid #ead8f0;color:#432052" aria-label="Latest announcements">
-      <div class="latest-news-label" style="background:linear-gradient(135deg,#4b087f,#8e45b5);color:#fff"><i class="fas fa-bullhorn"></i> LATEST NEWS</div>
+    <div class="latest-news-bar" style="background:#fcf8ff;border-color:#efdef5;color:#432052" aria-label="Latest announcements. Select an item to open announcement details.">
+      <div class="latest-news-label" style="background:linear-gradient(145deg,#4b087f,#9854bd);color:#fff"><i class="fas fa-bullhorn"></i> LATEST NEWS</div>
       <div class="latest-news-window">
         <div class="latest-news-track">
           {% for copy in "12" %}
           <div class="latest-news-group" {% if forloop.last %}aria-hidden="true"{% endif %}>
             {% for status in announcements|slice:":10" %}
-              <span class="latest-news-item">
-                <span class="news-kind" style="background:{% if status.announcement.ann_type == 'deadline' %}#fff0cf;color:#895600{% elif status.announcement.ann_type == 'schedule' %}#dff4ff;color:#075985{% else %}#eadcf5;color:#6a0dad{% endif %}">{{ status.announcement.ann_type|title }}</span>
-                <span>{{ status.announcement.title }}</span>
-                {% if status.announcement.ann_type == "deadline" and status.announcement.deadline_date %}
-                  <span class="news-countdown" data-deadline-date="{{ status.announcement.deadline_date|date:'Y-m-d' }}" data-deadline-time="{{ status.announcement.deadline_time|time:'H:i:s'|default:'23:59:59' }}">Calculating deadline…</span>
-                {% endif %}
-                <i class="fas fa-circle" style="font-size:4px;opacity:.35"></i>
-              </span>
-            {% empty %}<span class="latest-news-item text-muted">No announcements at the moment.</span>{% endfor %}
+              {% if status.announcement.ann_type == "deadline" %}
+                <button type="button" class="latest-news-item" onclick="openAnnouncementsPanel()" aria-label="Open deadline: {{ status.announcement.title }}">
+                  <span class="news-icon deadline"><span class="news-clock-face"><span class="news-clock-pin"></span></span></span>
+                  <span class="news-copy"><span class="news-kind" style="color:#986000">Deadline · action due</span><span class="news-title">{{ status.announcement.title }}</span><span class="news-meta">Live countdown · tap to view details</span></span>
+                  {% if status.announcement.deadline_date %}<span class="news-countdown" data-deadline-date="{{ status.announcement.deadline_date|date:'Y-m-d' }}" data-deadline-time="{{ status.announcement.deadline_time|time:'H:i:s'|default:'23:59:59' }}">Calculating…</span>{% endif %}
+                </button>
+              {% elif status.announcement.ann_type == "schedule" %}
+                <button type="button" class="latest-news-item" onclick="openAnnouncementsPanel()" aria-label="Open schedule: {{ status.announcement.title }}">
+                  <span class="news-icon schedule"><span class="news-calendar-date">{{ status.announcement.schedule_date|date:"d"|default:"—" }}<small>{{ status.announcement.schedule_date|date:"M"|default:"DATE" }}</small></span></span>
+                  <span class="news-copy"><span class="news-kind" style="color:#0874a8">Schedule · event</span><span class="news-title">{{ status.announcement.title }}</span><span class="news-meta">{% if status.announcement.schedule_time %}{{ status.announcement.schedule_time }}{% else %}Scheduled activity{% endif %}{% if status.announcement.venue %} · {{ status.announcement.venue }}{% endif %}</span></span>
+                  <i class="fas fa-arrow-up-right-from-square news-arrow"></i>
+                </button>
+              {% else %}
+                <button type="button" class="latest-news-item" onclick="openAnnouncementsPanel()" aria-label="Open instruction: {{ status.announcement.title }}">
+                  <span class="news-icon instruction"><i class="fas fa-clipboard-check"></i></span>
+                  <span class="news-copy"><span class="news-kind" style="color:#6840a5">Instruction · guidance</span><span class="news-title">{{ status.announcement.title }}</span><span class="news-meta">Coordinator instructions · tap to read</span></span>
+                  <i class="fas fa-arrow-up-right-from-square news-arrow"></i>
+                </button>
+              {% endif %}
+            {% empty %}<span class="latest-news-item"><span class="news-icon instruction"><i class="fas fa-bell-slash"></i></span><span class="news-copy"><span class="news-title">No new announcements</span><span class="news-meta">Updates from your coordinator will appear here</span></span></span>{% endfor %}
           </div>
           {% endfor %}
         </div>
@@ -445,6 +474,7 @@
     </div>
 
     <!-- Overview Section -->
+
     <div id="overview-section" class="view-section active">
       <div class="content-grid">
         <div class="main-card gradient-purple">
