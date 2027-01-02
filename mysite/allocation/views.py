@@ -192,10 +192,7 @@ def student_dashboard(request):
         receiver_id=student_id
     ).select_related("announcement").order_by("-announcement__created_at")
 
-    # AUTO MARK AS SEEN
-    announcements.filter(seen_at__isnull=True).update(
-        seen_at=timezone.now()
-    )
+    unread_announcement_count = announcements.filter(seen_at__isnull=True).count()
 
     # ===============================
     # RENDER DASHBOARD
@@ -205,6 +202,7 @@ def student_dashboard(request):
         "username": username,
         "student_id": student_id,
         "announcements": announcements,
+        "unread_announcement_count": unread_announcement_count,
         "password_updated": password_updated,
         "password_error": password_error,
     })
@@ -334,7 +332,7 @@ def mentor_dashboard(request):
         receiver_role="mentor",
         receiver_id=username
     ).select_related("announcement").order_by("-announcement__created_at")
-    announcements.filter(seen_at__isnull=True).update(seen_at=timezone.now())
+    unread_announcement_count = announcements.filter(seen_at__isnull=True).count()
 
     # ===============================
     # RENDER DASHBOARD
@@ -345,6 +343,7 @@ def mentor_dashboard(request):
         "team_details": team_details,
         "announcements": announcements,
         "announcement_count": announcements.count(),
+        "unread_announcement_count": unread_announcement_count,
         "password_updated": password_updated,
         "password_error": password_error,
     })
