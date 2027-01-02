@@ -1302,7 +1302,7 @@
                 <div><span class="badge text-bg-warning">Deadline</span> <strong class="ms-1">{{ item.title }}</strong>
                   <div class="small text-muted mt-1">{{ item.review_stage }}{% if item.review_document_name %} · {{ item.review_document_name }}{% else %} · All active required documents{% endif %}</div>
                 </div>
-                <div class="text-end"><strong>{{ item.deadline_date|date:"d M Y" }}</strong><div class="small text-muted">{{ item.deadline_time|time:"h:i A" }}</div></div>
+                <div class="text-end"><strong>{{ item.deadline_date|date:"d M Y" }}</strong><div class="small text-muted">{{ item.deadline_time|time:"h:i A" }}</div><div class="small fw-semibold text-primary deadline-countdown" data-deadline="{{ item.deadline_date|date:'Y-m-d' }}T{{ item.deadline_time|time:'H:i:s' }}">Calculating countdown…</div></div>
               </div>
               {% endwith %}
               <div class="d-flex gap-3 flex-wrap small my-3">
@@ -1473,6 +1473,20 @@
       });
     }
 
+    function updateDeadlineCountdowns() {
+      document.querySelectorAll('.deadline-countdown').forEach(function (node) {
+        const target = new Date(node.dataset.deadline).getTime();
+        if (!Number.isFinite(target)) { node.textContent = 'Deadline time unavailable'; return; }
+        const remaining = target - Date.now();
+        if (remaining <= 0) { node.textContent = 'Deadline passed'; return; }
+        const days = Math.floor(remaining / 86400000);
+        const hours = Math.floor((remaining % 86400000) / 3600000);
+        const minutes = Math.floor((remaining % 3600000) / 60000);
+        const seconds = Math.floor((remaining % 60000) / 1000);
+        node.textContent = days + 'd ' + hours + 'h ' + minutes + 'm ' + seconds + 's remaining';
+      });
+    }
+
     function filterDeadlineDocuments() {
       const stage = document.getElementById('deadlineReviewStage');
       const docs = document.getElementById('deadlineReviewDocument');
@@ -1585,6 +1599,8 @@
 
     document.addEventListener("DOMContentLoaded", function () {
       filterDeadlineDocuments();
+      updateDeadlineCountdowns();
+      setInterval(updateDeadlineCountdowns, 1000);
       const params = new URLSearchParams(window.location.search);
       const section = params.get('section');
       const hash = window.location.hash.replace('#', '');
