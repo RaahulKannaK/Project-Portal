@@ -2201,6 +2201,9 @@ def coordinator_dashboard(request):
 
         deadline_date = request.POST.get("deadline_date")
         deadline_time = request.POST.get("deadline_time")
+        review_stage = request.POST.get("review_stage", "").strip()
+        review_document_key = request.POST.get("review_document_key", "").strip()
+        review_document_name = request.POST.get("review_document_name", "").strip()
 
         schedule_date = request.POST.get("schedule_date")
         schedule_time = request.POST.get("schedule_time")
@@ -2223,12 +2226,27 @@ def coordinator_dashboard(request):
                 messages.error(request, "Deadline date and time required")
                 return redirect("coordinator_dashboard")
 
+            if review_stage and not ReviewStage.objects.filter(slug=review_stage, is_active=True).exists():
+                messages.error(request, "Select a valid active review stage.")
+                return redirect("coordinator_dashboard")
+            if review_document_key:
+                requirement = ReviewDocumentRequirement.objects.filter(
+                    stage__slug=review_stage, key=review_document_key, is_active=True
+                ).first()
+                if not requirement:
+                    messages.error(request, "Select a document that belongs to the chosen review stage.")
+                    return redirect("coordinator_dashboard")
+                review_document_name = requirement.name
+
             announcement = Announcement.objects.create(
                 title=title,
                 ann_type=ann_type,
                 target_role=target,
                 deadline_date=deadline_date,
                 deadline_time=deadline_time,
+                review_stage=review_stage,
+                review_document_key=review_document_key,
+                review_document_name=review_document_name,
                 circular_pdf=circular_pdf,
                 created_by_username=coordinator.username,
                 created_by_name=coordinator.name
@@ -2283,6 +2301,9 @@ def coordinator_dashboard(request):
         "announcements": Announcement.objects.filter(
             created_by_username=coordinator.username
         ).order_by("-created_at"),
+        "deadline_announcements": Announcement.objects.filter(
+            ann_type="deadline", review_stage__gt=""
+        ).order_by("-deadline_date", "-deadline_time"),
         "password_updated": password_updated,
         "password_error": password_error,
     })
