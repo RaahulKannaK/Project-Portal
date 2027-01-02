@@ -2111,6 +2111,79 @@ def build_announcement_statuses(announcement, target):
 
 
 # =========================
+# ANNOUNCEMENT-DRIVEN REVIEW STATUS
+# =========================
+
+def build_announcement_review_status(announcement):
+    """Build team submission status using the review scope saved on a deadline."""
+    stage_slug = (announcement.review_stage or "").strip().lower()
+    stage = ReviewStage.objects.filter(slug=stage_slug).first()
+    if not stage:
+        return {"announcement": announcement, "teams": [], "total": 0, "submitted": 0}
+
+    slug_text = stage_slug.replace("_", "-")
+    aliases = [stage_slug, slug_text]
+    if "zero" in slug_text:
+        aliases += ["zero", "zeroth"]
+    elif "first" in slug_text:
+        aliases += ["one", "first"]
+    elif "second" in slug_text:
+        aliases += ["two", "second"]
+    elif "third" in slug_text:
+        aliases += ["three", "third"]
+
+    if announcement.review_document_key:
+        requirements = [{
+            "key": announcement.review_document_key,
+            "name": announcement.review_document_name or announcement.review_document_key,
+        }]
+    else:
+        requirements = list(
+            stage.document_requirements.filter(is_active=True, is_required=True)
+            .values("key", "name")
+        )
+
+    teams = []
+    for team in Team.objects.only("project_title").order_by("project_title").iterator():
+        if not team.project_title:
+            continue
+        checks = []
+        for requirement in requirements:
+            key = requirement["key"]
+            uploaded = ProjectFile.objects.filter(
+                team_name=team.project_title,
+                review_type__in=aliases,
+                file_type__iexact=key,
+            ).exists()
+            if not uploaded:
+                uploaded = ProjectDocument.objects.filter(
+                    team_name=team.project_title,
+                    review_stage__in=aliases,
+                    doc_type__iexact=key,
+                ).exists()
+            checks.append({
+                "name": requirement["name"],
+                "submitted": uploaded,
+            })
+        is_submitted = bool(checks) and all(item["submitted"] for item in checks)
+        teams.append({
+            "team_name": team.project_title,
+            "checks": checks,
+            "submitted": is_submitted,
+            "status_label": "Submitted" if is_submitted else (
+                "Not submitted" if checks else "No required documents configured"
+            ),
+        })
+
+    return {
+        "announcement": announcement,
+        "teams": teams,
+        "total": len(teams),
+        "submitted": sum(1 for team in teams if team["submitted"]),
+    }
+
+
+# =========================
 # COORDINATOR DASHBOARD
 # =========================
 
@@ -2295,6 +2368,12 @@ def coordinator_dashboard(request):
 
     # Load dashboard data - ALL DATA including lists
     context = get_all_data()
+    review_deadline_status = [
+        build_announcement_review_status(item)
+        for item in Announcement.objects.filter(
+            ann_type="deadline", review_stage__gt=""
+        ).order_by("-deadline_date", "-deadline_time")
+    ]
     context.update({
         "coordinator": coordinator,
         "review_stages": ReviewStage.objects.prefetch_related("document_requirements").all(),
@@ -2304,6 +2383,7 @@ def coordinator_dashboard(request):
         "deadline_announcements": Announcement.objects.filter(
             ann_type="deadline", review_stage__gt=""
         ).order_by("-deadline_date", "-deadline_time"),
+        "review_deadline_status": review_deadline_status,
         "password_updated": password_updated,
         "password_error": password_error,
     })
