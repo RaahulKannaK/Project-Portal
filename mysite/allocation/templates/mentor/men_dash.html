@@ -986,7 +986,8 @@
         <span class="mentor-ann-type"><i class="fas {% if status.announcement.ann_type == 'deadline' %}fa-hourglass-half{% elif status.announcement.ann_type == 'schedule' %}fa-calendar-check{% else %}fa-circle-info{% endif %}"></i>{{ status.announcement.get_ann_type_display }}</span>
         {% if status.announcement.ann_type == "deadline" %}<div class="announcement-hero"><div class="announcement-hero-icon"><i class="fas fa-hourglass-half"></i></div><div class="announcement-hero-copy"><strong>Deadline tracker</strong><span>Live time remaining until submission closes</span></div></div>{% elif status.announcement.ann_type == "schedule" %}<div class="announcement-hero"><div class="announcement-hero-icon"><i class="fas fa-calendar-check"></i></div><div class="announcement-hero-copy"><strong>Scheduled event</strong><span>Event details and location</span></div></div>{% else %}<div class="announcement-hero"><div class="announcement-hero-icon"><i class="fas fa-list-check"></i></div><div class="announcement-hero-copy"><strong>Action required</strong><span>Read and follow the coordinator guidance</span></div></div>{% endif %}
         <h5>{{ status.announcement.title }}</h5>
-        {% if status.announcement.message %}<div class="mentor-ann-message">{{ status.announcement.message|linebreaksbr }}</div>{% endif %}
+        {% if status.announcement.message and status.announcement.ann_type != "instruction" %}<div class="mentor-ann-message">{{ status.announcement.message|linebreaksbr }}</div>{% endif %}
+        {% if status.announcement.ann_type == "instruction" %}<div class="instruction-callout"><i class="fas fa-clipboard-list"></i><div><strong>Coordinator guidance</strong><p>{{ status.announcement.message|default:"Please follow the instructions shared by your coordinator."|linebreaksbr }}</p></div></div>{% endif %}
         <div class="mentor-ann-meta">
           <div class="mentor-ann-meta-item"><small><i class="far fa-clock me-1"></i>Posted</small><strong>{{ status.announcement.created_at|date:"d M Y, h:i A" }}</strong></div>
           {% if status.announcement.deadline_date %}<div class="mentor-ann-meta-item"><small><i class="fas fa-hourglass-end me-1"></i>Deadline</small><strong>{{ status.announcement.deadline_date }}{% if status.announcement.deadline_time %} · {{ status.announcement.deadline_time }}{% endif %}</strong></div>{% endif %}
@@ -995,7 +996,7 @@
         </div>
         {% if status.announcement.ann_type == "deadline" and status.announcement.deadline_date %}
           <div class="announcement-countdown-wrap" data-deadline-date="{{ status.announcement.deadline_date|date:'Y-m-d' }}" data-deadline-time="{{ status.announcement.deadline_time|time:'H:i:s'|default:'23:59:59' }}">
-            <div class="deadline-clock-layout"><div class="deadline-clock-face" aria-hidden="true"><span class="deadline-clock-pin"></span></div><div><small><i class="fas fa-satellite-dish me-1"></i>Live countdown</small><div class="deadline-digital"><span class="deadline-unit" data-count-unit="days"><b>--</b><small>Days</small></span><span class="deadline-unit" data-count-unit="hours"><b>--</b><small>Hours</small></span><span class="deadline-unit" data-count-unit="mins"><b>--</b><small>Mins</small></span><span class="deadline-unit" data-count-unit="secs"><b>--</b><small>Secs</small></span></div><div class="deadline-live-label deadline-countdown-value">Calculating…</div></div></div>
+            <div class="deadline-clock-layout"><div class="deadline-clock-face" aria-hidden="true"><span class="deadline-clock-pin"></span></div><div><small><i class="fas fa-satellite-dish me-1"></i>Live countdown</small><div class="deadline-digital"><span class="deadline-unit" data-count-unit="days"><b>--</b><small>Days</small></span><span class="deadline-unit" data-count-unit="hours"><b>--</b><small>Hours</small></span><span class="deadline-unit" data-count-unit="mins"><b>--</b><small>Mins</small></span><span class="deadline-unit" data-count-unit="secs"><b>--</b><small>Secs</small></span></div><div class="deadline-live-label deadline-countdown-value">Updating every second</div></div></div>
           </div>
         {% endif %}
         {% if status.announcement.circular_pdf %}
@@ -1063,6 +1064,7 @@ function updateAnnouncementCountdowns(){
     const units=node.querySelectorAll('[data-count-unit]');
     if(units.length){
       units.forEach(function(unit){const key=unit.dataset.countUnit;const part=parts.find(p=>p[0]===key);if(part)unit.querySelector('b').textContent=String(part[1]).padStart(2,'0');});
+      value.textContent='Live · refreshed every second';
     }else{value.textContent=(days?days+'d ':'')+hours+'h '+minutes+'m '+seconds+'s left';}
   });
 }
