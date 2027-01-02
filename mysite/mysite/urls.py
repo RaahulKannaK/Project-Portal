@@ -47,7 +47,7 @@ from allocation.views import (
     
     # ---------------- Team & Allocation ----------------
     create_team, add_men, allocate_view, save_allocations,
-    mentor_list, team_list, approve_team, modify_team,
+    mentor_list, team_list, approve_team, modify_team, coordinator_modify_teams, coordinator_edit_team,
     
     # ---------------- Mentor Reviews ----------------
     zero_men, one_men, two_men, three_men,
@@ -165,6 +165,8 @@ urlpatterns = [
     path('save-allocations/', save_allocations, name='save_allocations'),
     path("coordinator/mentor_list/", mentor_list, name="men_list"),
     path("coordinator/team_list/", team_list, name="team_list"),
+    path("coordinator/modify-teams/", coordinator_modify_teams, name="coordinator_modify_teams"),
+    path("coordinator/modify-teams/<int:team_id>/", coordinator_edit_team, name="coordinator_edit_team"),
     path('approve_team/<str:project_title>/', approve_team, name='approve_team'),
     path('modify_team/<str:project_title>/', modify_team, name='modify_team'),
     path('coordinator/team-list/approve/<str:project_title>/', approve_team, name='approve_team'),
