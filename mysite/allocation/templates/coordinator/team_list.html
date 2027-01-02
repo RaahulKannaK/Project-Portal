@@ -740,6 +740,33 @@
     }
 
 
+    /* Compact in-page editor: no navigation away from the team list. */
+    .edit-team-overlay{display:none;position:fixed;inset:0;z-index:2500;padding:22px;background:rgba(3,30,23,.58);backdrop-filter:blur(5px);align-items:center;justify-content:center}
+    .edit-team-overlay.active{display:flex}
+    .edit-team-dialog{width:min(680px,100%);max-height:min(90vh,850px);overflow:auto;background:#fff;border:1px solid #d8e7df;border-radius:20px;box-shadow:0 30px 90px rgba(0,25,17,.32);animation:editTeamIn .22s ease}
+    @keyframes editTeamIn{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+    .edit-team-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:22px 25px;background:linear-gradient(112deg,#073b2e,#0b654b 68%,#168065);color:#fff}
+    .edit-team-eyebrow{font-size:.58rem;font-weight:800;letter-spacing:.15em;color:#b8ddd1}
+    .edit-team-head h3{font-size:1.12rem;font-weight:800;margin:7px 0 4px}
+    .edit-team-head p{font-size:.72rem;color:#d7eee4;margin:0}
+    .edit-team-close{width:34px;height:34px;border:1px solid #ffffff40;border-radius:10px;background:#ffffff18;color:#fff;font-size:1.45rem;line-height:1}
+    .edit-team-body{padding:24px 25px}
+    .edit-team-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
+    .edit-team-body label{display:block;color:#345344;font-size:.72rem;font-weight:800;margin-bottom:15px}
+    .edit-team-body input,.edit-team-body textarea{display:block;width:100%;margin-top:8px;border:1px solid #d6e4dc;border-radius:10px;padding:11px 12px;background:#fbfdfb;color:#1d382b;font-size:.8rem;outline:0;transition:.18s}
+    .edit-team-body input:focus,.edit-team-body textarea:focus{border-color:#248261;box-shadow:0 0 0 3px #16805d18;background:#fff}
+    .edit-team-body textarea{resize:vertical;min-height:125px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.7}
+    .edit-team-help{font-size:.67rem;line-height:1.6;color:#77877e;margin:7px 0 0}
+    .edit-team-feedback{display:none;margin-top:13px;padding:10px 12px;border-radius:9px;font-size:.72rem;line-height:1.5}
+    .edit-team-feedback.error{display:block;background:#fff1ef;border:1px solid #f0d2cc;color:#9b382c}
+    .edit-team-feedback.success{display:block;background:#eaf6ef;border:1px solid #cce8d6;color:#176044}
+    .edit-team-actions{display:flex;justify-content:flex-end;gap:9px;padding:16px 25px 21px;border-top:1px solid #edf2ef}
+    .edit-team-cancel,.edit-team-save{border-radius:9px;padding:10px 15px;font-size:.73rem;font-weight:800}
+    .edit-team-cancel{border:1px solid #dce7e0;background:#fff;color:#52665b}
+    .edit-team-save{border:0;background:linear-gradient(110deg,#0b654b,#147b5c);color:#fff;box-shadow:0 6px 14px #0b654b25}
+    .edit-team-save:disabled{opacity:.65;cursor:wait}
+    @media(max-width:600px){.edit-team-overlay{padding:10px}.edit-team-head{padding:18px}.edit-team-body{padding:18px}.edit-team-actions{padding:14px 18px 18px}.edit-team-grid{grid-template-columns:1fr;gap:0}}
+
     /* Keep all three coordinator actions aligned in a single row. */
     .table-responsive-wrapper { overflow-x:auto; }
     #teamTable { min-width:1360px; }
@@ -906,6 +933,15 @@
                                                 {% if t.status == 'approved' %}disabled{% endif %}>
                                             <i class="fas fa-edit"></i> Modify
                                         </button>
+                                        <button type="button" class="btn-modify btn-edit-details"
+                                                onclick="openTeamDetailsEditor(this)"
+                                                data-team-id="{{ t.id }}"
+                                                data-title="{{ t.project_title|default:''|escape }}"
+                                                data-domain="{{ t.domain|default:''|escape }}"
+                                                data-members="{{ t.members|default:''|escape }}"
+                                                data-url="{% url 'coordinator_edit_team' t.id %}">
+                                            <i class="fas fa-pen-to-square"></i> Edit Details
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -1014,6 +1050,41 @@
         </div>
     </div>
 
+    <!-- Inline Edit Team Details Modal -->
+    <div class="edit-team-overlay" id="editTeamModal" aria-hidden="true">
+        <section class="edit-team-dialog" role="dialog" aria-modal="true" aria-labelledby="editTeamHeading">
+            <header class="edit-team-head">
+                <div>
+                    <span class="edit-team-eyebrow">COORDINATOR · TEAM MANAGEMENT</span>
+                    <h3 id="editTeamHeading"><i class="fas fa-pen-to-square me-2"></i>Edit Team Details</h3>
+                    <p id="editTeamSubheading">Update project information and roster.</p>
+                </div>
+                <button type="button" class="edit-team-close" onclick="closeTeamDetailsEditor()" aria-label="Close">&times;</button>
+            </header>
+            <form id="editTeamForm">
+                {% csrf_token %}
+                <div class="edit-team-body">
+                    <div class="edit-team-grid">
+                        <label>Project title
+                            <input type="text" name="project_title" id="editTeamTitle" maxlength="255" required>
+                        </label>
+                        <label>Project domain
+                            <input type="text" name="domain" id="editTeamDomain" required>
+                        </label>
+                    </div>
+                    <label class="edit-team-roster-label" for="editTeamMembers">Team registration numbers</label>
+                    <textarea name="members" id="editTeamMembers" rows="5" required></textarea>
+                    <p class="edit-team-help">Enter 3 or 4 registered student IDs, one per line or separated by commas. The first ID is the team leader. Students already assigned to another team cannot be added.</p>
+                    <div id="editTeamFeedback" class="edit-team-feedback" role="alert"></div>
+                </div>
+                <footer class="edit-team-actions">
+                    <button type="button" class="edit-team-cancel" onclick="closeTeamDetailsEditor()">Cancel</button>
+                    <button type="submit" class="edit-team-save" id="editTeamSave"><i class="fas fa-floppy-disk me-1"></i> Save changes</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+
     <!-- Popup for student update notification -->
     <div class="popup-overlay" id="updatePopup">
         <div class="popup-box">
@@ -1104,6 +1175,86 @@
             const reason = document.getElementById('modifyReason').value.trim();
             btn.disabled = selectedModifyFields.size === 0 || !reason;
         }
+
+        // ===== INLINE TEAM DETAILS EDITOR =====
+        let activeEditTeamButton = null;
+        function openTeamDetailsEditor(button) {
+            activeEditTeamButton = button;
+            document.getElementById('editTeamSubheading').textContent = 'Team #' + button.dataset.teamId + ' · Edit project title, domain and members';
+            document.getElementById('editTeamTitle').value = button.dataset.title || '';
+            document.getElementById('editTeamDomain').value = button.dataset.domain || '';
+            document.getElementById('editTeamMembers').value = (button.dataset.members || '').replace(/[,;|]+/g, '\\n');
+            const feedback = document.getElementById('editTeamFeedback');
+            feedback.className = 'edit-team-feedback';
+            feedback.textContent = '';
+            document.getElementById('editTeamModal').classList.add('active');
+            document.getElementById('editTeamModal').setAttribute('aria-hidden', 'false');
+            document.body.style.overflow = 'hidden';
+            document.getElementById('editTeamTitle').focus();
+        }
+        function closeTeamDetailsEditor() {
+            document.getElementById('editTeamModal').classList.remove('active');
+            document.getElementById('editTeamModal').setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = '';
+            activeEditTeamButton = null;
+        }
+        document.getElementById('editTeamForm').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            if (!activeEditTeamButton) return;
+            const form = event.currentTarget;
+            const save = document.getElementById('editTeamSave');
+            const feedback = document.getElementById('editTeamFeedback');
+            const formData = new FormData(form);
+            save.disabled = true;
+            save.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Saving...';
+            feedback.className = 'edit-team-feedback';
+            feedback.textContent = '';
+            try {
+                const response = await fetch(activeEditTeamButton.dataset.url, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {'X-Requested-With': 'XMLHttpRequest'}
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') {
+                    feedback.className = 'edit-team-feedback error';
+                    feedback.textContent = (result.errors || ['Unable to save team details.']).join(' ');
+                    return;
+                }
+                const row = activeEditTeamButton.closest('tr');
+                if (row) {
+                    row.dataset.project = result.project_title;
+                    row.children[1].textContent = result.project_title;
+                    row.children[3].querySelector('.domain').textContent = result.domain || '[Not Set]';
+                    row.children[4].textContent = result.members || '';
+                    row.children[5].textContent = result.member_names || '';
+                    const status = row.querySelector('[id^="status-"]');
+                    if (status) {
+                        status.className = 'status-badge status-pending';
+                        status.innerHTML = '<i class="fas fa-hourglass-half me-1"></i>Pending';
+                    }
+                    const approve = row.querySelector('[id^="approve-btn-"]');
+                    const modify = row.querySelector('[id^="modify-btn-"]');
+                    if (approve) { approve.disabled = false; approve.classList.remove('approved'); approve.innerHTML = '<i class="fas fa-check"></i> Approve'; }
+                    if (modify) modify.disabled = false;
+                    activeEditTeamButton.dataset.title = result.project_title;
+                    activeEditTeamButton.dataset.domain = result.domain;
+                    activeEditTeamButton.dataset.members = result.members;
+                }
+                closeTeamDetailsEditor();
+                showToast(result.message || 'Team details updated.', 'success');
+                updateStats();
+            } catch (error) {
+                feedback.className = 'edit-team-feedback error';
+                feedback.textContent = 'A network error occurred. Please try again.';
+            } finally {
+                save.disabled = false;
+                save.innerHTML = '<i class="fas fa-floppy-disk me-1"></i> Save changes';
+            }
+        });
+        document.getElementById('editTeamModal').addEventListener('click', event => {
+            if (event.target.id === 'editTeamModal') closeTeamDetailsEditor();
+        });
 
         // ===== APPROVE =====
         function markApprove(teamId) {
@@ -1380,6 +1531,7 @@
             if (e.key === 'Escape') {
                 closeModal();
                 closePopup();
+                closeTeamDetailsEditor();
             }
         });
         
