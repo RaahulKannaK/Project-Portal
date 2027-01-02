@@ -5209,6 +5209,8 @@ def coordinator_edit_team(request, team_id):
                     errors.append("These students already belong to another team: " + ", ".join(sorted(set(conflicts))))
 
         if errors:
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return JsonResponse({"status": "error", "errors": errors}, status=400)
             for error in errors:
                 messages.error(request, error)
         else:
@@ -5236,8 +5238,18 @@ def coordinator_edit_team(request, team_id):
                     ApprovedTeam.objects.filter(project_title=old_title).update(project_title=project_title)
                     ModifyRequest.objects.filter(project_title=old_title).update(project_title=project_title)
 
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return JsonResponse({
+                    "status": "success",
+                    "message": "Team details updated successfully.",
+                    "team_id": team.id,
+                    "project_title": team.project_title,
+                    "domain": team.domain,
+                    "members": team.members,
+                    "member_names": team.member_names,
+                })
             messages.success(request, "Team details updated successfully.")
-            return redirect("coordinator_modify_teams")
+            return redirect("team_list")
 
     return render(request, "coordinator/edit_team_details.html", {
         "team": team,
