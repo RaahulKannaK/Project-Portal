@@ -194,6 +194,26 @@ def student_dashboard(request):
 
     unread_announcement_count = announcements.filter(seen_at__isnull=True).count()
 
+    # Find the student's registered team and surface a domain-update notice
+    # to every member of that team, not only the original team creator.
+    student_team = None
+    normalized_student_id = str(student_id or "").strip().casefold()
+    for candidate in Team.objects.only(
+        "id", "project_title", "domain", "members", "member_names",
+        "leader_id", "student_class", "status", "needs_update_domain",
+        "needs_update_problem", "needs_update_members", "modification_reason"
+    ):
+        candidate_ids = [
+            part.strip() for part in re.split(r"[,;|\\n\\r]+", candidate.members or "")
+            if part.strip()
+        ]
+        if normalized_student_id and any(
+            member.casefold() == normalized_student_id for member in candidate_ids
+        ):
+            student_team = candidate
+            break
+    domain_update_count = 1 if student_team and student_team.needs_update_domain else 0
+
     # ===============================
     # RENDER DASHBOARD
     # ===============================
@@ -203,6 +223,8 @@ def student_dashboard(request):
         "student_id": student_id,
         "announcements": announcements,
         "unread_announcement_count": unread_announcement_count,
+        "student_team": student_team,
+        "domain_update_count": domain_update_count,
         "password_updated": password_updated,
         "password_error": password_error,
     })
@@ -2579,6 +2601,11 @@ def create_team(request):
     # Handle form submission (POST)
     # -------------------------
     if request.method == "POST":
+        if already_created:
+            return JsonResponse({
+                "status": "error",
+                "message": "Your team already exists. Use the separate Modify Domains page when the coordinator requests a domain update."
+            }, status=403)
         try:
             body = request.body.decode("utf-8")
             data = json.loads(body) if body else {}
@@ -2728,6 +2755,93 @@ def create_team(request):
         "best_possibilities": team_data["best_possibilities"],
         "available_students": team_data["available_students"],
         "can_form_teams": team_data["can_form_teams"],
+    })
+
+
+def modify_student_domain(request):
+    """Dedicated student editor for coordinator-requested project-domain updates."""
+    student_id = request.session.get("student_id")
+    if not student_id:
+        return redirect("login")
+
+    normalized_student_id = str(student_id).strip().casefold()
+    team = None
+    member_ids = []
+    for candidate in Team.objects.only(
+        "id", "project_title", "student_class", "domain", "members",
+        "member_names", "leader_id", "status", "needs_update_domain",
+        "needs_update_problem", "needs_update_members", "modification_reason"
+    ):
+        ids = [
+            part.strip() for part in re.split(r"[,;|\\n\\r]+", candidate.members or "")
+            if part.strip()
+        ]
+        if any(member.casefold() == normalized_student_id for member in ids):
+            team = candidate
+            member_ids = ids
+            break
+
+    if not team:
+        messages.info(request, "Create or join a team before opening Modify Domains.")
+        return redirect("create_team")
+
+    domain_options = [
+        ("AIDS", "Artificial Intelligence & Data Science (AIDS)"),
+        ("AIML", "Artificial Intelligence & Machine Learning (AIML)"),
+        ("CYS", "Cyber Security (CYS)"),
+        ("BW", "Blockchain & Web (BW)"),
+        ("FS", "Full Stack Development (FS)"),
+        ("AI", "Artificial Intelligence (AI)"),
+        ("CD", "Cloud & DevOps (CD)"),
+    ]
+
+    if request.method == "POST":
+        if not team.needs_update_domain:
+            messages.info(request, "There is no pending domain update request for this team.")
+            return redirect("modify_domain")
+
+        selected_domain = request.POST.get("domain", "").strip().upper()
+        allowed_domains = {value for value, _label in domain_options}
+        if selected_domain not in allowed_domains:
+            messages.error(request, "Please select a valid project domain.")
+        elif selected_domain == (team.domain or "").strip().upper():
+            messages.warning(request, "Please choose a different domain from the current one.")
+        else:
+            team.domain = selected_domain
+            team.needs_update_domain = False
+            remaining_updates = (
+                team.needs_update_problem or team.needs_update_members
+            )
+            if not remaining_updates:
+                team.status = "pending"
+                team.modification_reason = ""
+            team.save(update_fields=[
+                "domain", "needs_update_domain", "status", "modification_reason"
+            ])
+            messages.success(
+                request,
+                "Project domain updated successfully. The coordinator can now review the change."
+            )
+            return redirect("modify_domain")
+
+    students = {
+        student.student_id: student.name
+        for student in Student.objects.filter(student_id__in=member_ids)
+    }
+    leader_id = team.leader_id or (member_ids[0] if member_ids else None)
+    members_list = [
+        {"student_id": sid, "name": students.get(sid, "Student record unavailable"),
+         "is_leader": sid == leader_id}
+        for sid in member_ids
+    ]
+
+    return render(request, "student/modify_domain.html", {
+        "team": team,
+        "members_list": members_list,
+        "domain_options": domain_options,
+        "domain_update_count": 1 if team.needs_update_domain else 0,
+        "domain_update_requested": team.needs_update_domain,
+        "current_domain": (team.domain or "").strip().upper(),
     })
 
 def view_mentor(request):
