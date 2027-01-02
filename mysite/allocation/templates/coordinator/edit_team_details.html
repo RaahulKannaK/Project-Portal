@@ -1,22 +1,153 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Edit Team | Project Portal</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modify Domain & Team Details | Project Portal</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#202443;--muted:#737a96;--primary:#5142b8;--line:#e8e9f3;--bg:#f6f7fc}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,sans-serif;color:var(--ink)}
-.page{max-width:900px;margin:35px auto;padding:0 20px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px}.brand{display:flex;align-items:center;gap:13px}.brand-icon{width:50px;height:50px;border-radius:15px;background:linear-gradient(135deg,#5142b8,#8b72e8);color:#fff;display:grid;place-items:center}.brand h1{font-size:1.35rem;font-weight:800;margin:0}.sub{font-size:.78rem;color:var(--muted);margin-top:4px}.back{padding:10px 14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;text-decoration:none;font-weight:700}
-.cardx{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 14px 38px #2024430a}.intro{padding:16px 18px;background:#f5f3ff;border:1px solid #e6e0ff;border-radius:13px;color:#5142a5;font-size:.8rem;margin-bottom:22px}.form-label{font-size:.78rem;font-weight:800;color:#464967;margin-bottom:8px}.form-control{border:1px solid #dfe1ed;border-radius:10px;padding:12px 14px;font-size:.86rem}.form-control:focus{border-color:#8b7be0;box-shadow:0 0 0 3px #5142b81a}.form-text{font-size:.7rem;color:var(--muted)}.readonly{background:#f5f6fa!important;color:#777}.btn-save{border:0;border-radius:10px;padding:12px 18px;background:var(--primary);color:#fff;font-size:.82rem;font-weight:800}.btn-save:hover{background:#3e3298}.btn-cancel{border:1px solid var(--line);border-radius:10px;padding:11px 16px;background:#fff;color:#4b506b;text-decoration:none;font-size:.82rem;font-weight:800}.section-label{font-size:.72rem;font-weight:850;color:#777e9a;letter-spacing:.08em;text-transform:uppercase;margin:22px 0 13px}
-@media(max-width:600px){.page{margin:20px auto;padding:0 12px}.top{align-items:flex-start}.brand h1{font-size:1.08rem}.cardx{padding:18px}}
-</style></head><body><main class="page">
-<header class="top"><div class="brand"><div class="brand-icon"><i class="fas fa-pen-to-square"></i></div><div><h1>Modify Domain & Team Details</h1><div class="sub">Team #{{ team.id }} · {{ team.student_class }}</div></div></div><a class="back" href="{% url 'coordinator_modify_teams' %}"><i class="fas fa-arrow-left me-2"></i>Back to teams</a></header>
-{% if messages %}{% for message in messages %}<div class="alert {% if message.tags == 'error' %}alert-danger{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} py-2">{{ message }}</div>{% endfor %}{% endif %}
-<form method="post" class="cardx">{% csrf_token %}
-<div class="intro"><i class="fas fa-circle-info me-2"></i>Changes are saved directly to this team. Existing review uploads, remarks and mentor allocation references are kept linked when the project title is renamed.</div>
-<div class="mb-3"><label class="form-label" for="project_title">Project title</label><input class="form-control" id="project_title" name="project_title" value="{{ form_project_title }}" maxlength="255" required></div>
-<div class="mb-3"><label class="form-label" for="domain">Project domain</label><input class="form-control" id="domain" name="domain" value="{{ form_domain }}" placeholder="Enter project domain" required></div>
-<div class="section-label"><i class="fas fa-users me-2"></i>Team roster</div>
-<div class="mb-3"><label class="form-label" for="members">Registration numbers</label><textarea class="form-control" id="members" name="members" rows="5" required>{{ member_ids_text }}</textarea><div class="form-text">Enter 3 or 4 student registration numbers, one per line or separated by commas. All registration numbers must belong to registered students and cannot be assigned to another team.</div></div>
-<div class="mb-4"><label class="form-label">Class</label><input class="form-control readonly" value="{{ team.student_class }}" readonly></div>
-<div class="d-flex flex-wrap justify-content-end gap-2"><a class="btn-cancel" href="{% url 'coordinator_modify_teams' %}">Cancel</a><button class="btn-save" type="submit"><i class="fas fa-save me-2"></i>Save team changes</button></div>
-</form></main></body></html>
+:root{--forest:#073b2e;--forest-2:#0b654b;--green:#14745d;--mint:#e8f4ef;--ink:#172c25;--muted:#71827b;--line:#dfeae4;--canvas:#f2f7f4}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 8% 0%,#e1f0e9 0,transparent 32%),linear-gradient(135deg,#f2f7f4,#f8faf9);font-family:Inter,sans-serif;color:var(--ink)}
+.page{width:min(1040px,calc(100% - 36px));margin:34px auto 55px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:24px}
+.identity{display:flex;align-items:center;gap:15px;min-width:0}
+.logo{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;border-radius:17px;background:linear-gradient(145deg,#0b654b,#073b2e);color:#fff;font-size:1.25rem;box-shadow:0 9px 22px #073b2e2b}
+.eyebrow{font-size:.64rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#39816a;margin-bottom:5px}
+h1{font-size:clamp(1.15rem,2.5vw,1.55rem);font-weight:800;letter-spacing:-.035em;color:var(--forest);margin:0}
+.subtitle{font-size:.78rem;color:var(--muted);margin-top:5px}
+.back{display:inline-flex;align-items:center;gap:9px;flex:0 0 auto;padding:11px 15px;border:1px solid #cfe0d7;border-radius:11px;background:#fff;color:var(--forest);text-decoration:none;font-size:.76rem;font-weight:800;box-shadow:0 5px 14px #073b2e0a;transition:.2s}
+.back:hover{background:var(--mint);border-color:#9fc8b6;color:var(--forest);transform:translateY(-1px)}
+.alert-stack{margin-bottom:16px}
+.editor-card{overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 48px #073b2e0d}
+.card-banner{position:relative;overflow:hidden;padding:24px 28px;background:linear-gradient(112deg,#073b2e,#0b654b 65%,#168065);color:#fff}
+.card-banner:after{content:"";position:absolute;width:210px;height:210px;right:-65px;top:-120px;border:1px solid #ffffff25;border-radius:50%;box-shadow:0 0 0 24px #ffffff08,0 0 0 48px #ffffff05}
+.banner-row{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.banner-title{font-size:1.02rem;font-weight:800;margin:0}
+.banner-copy{font-size:.75rem;color:#d4e9e0;margin:6px 0 0;max-width:650px;line-height:1.6}
+.team-id{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #ffffff35;border-radius:10px;background:#ffffff13;color:#fff;font-size:.72rem;font-weight:800;white-space:nowrap}
+.form-body{padding:27px 28px 25px}
+.intro{display:flex;align-items:flex-start;gap:12px;padding:15px 17px;margin-bottom:25px;border:1px solid #cfe5d9;border-radius:13px;background:linear-gradient(110deg,#f0f8f3,#f8fbf9);color:#315f4d;font-size:.76rem;line-height:1.65}
+.intro i{margin-top:2px;color:#0b7657;font-size:1rem}
+.section-head{display:flex;align-items:center;gap:10px;margin:4px 0 16px;padding-bottom:12px;border-bottom:1px solid #edf2ef}
+.section-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--mint);color:var(--forest-2)}
+.section-head h2{font-size:.85rem;font-weight:800;color:var(--forest);margin:0}
+.section-head p{font-size:.69rem;color:var(--muted);margin:3px 0 0}
+.field-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+.field{margin-bottom:20px}
+.form-label{display:flex;align-items:center;gap:7px;font-size:.74rem;font-weight:800;color:#304b3f;margin-bottom:9px}
+.form-label .required{color:#c35d3a}
+.form-control{width:100%;border:1px solid #d9e5de;border-radius:11px;padding:12px 14px;background:#fff;color:#20372c;font-size:.83rem;transition:.18s}
+.form-control:hover{border-color:#b5d1c2}
+.form-control:focus{border-color:#2a8b68;box-shadow:0 0 0 4px #16805d16;outline:0}
+.form-text{font-size:.68rem;color:#788980;line-height:1.6;margin-top:8px}
+.roster-box{padding:19px;border:1px solid #e1ebe5;border-radius:15px;background:#fbfdfb}
+.roster-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.roster-title{font-size:.76rem;font-weight:800;color:var(--forest)}
+.roster-tag{padding:6px 9px;border-radius:8px;background:#e9f4ee;color:#276b50;font-size:.63rem;font-weight:800}
+#members{min-height:142px;resize:vertical;line-height:1.8;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.8rem;letter-spacing:.01em}
+.class-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 17px;margin-top:20px;border:1px solid #dce9e1;border-radius:13px;background:#f5f9f6}
+.class-meta{display:flex;align-items:center;gap:11px}
+.class-icon{width:37px;height:37px;display:grid;place-items:center;border-radius:11px;background:#e4f1e9;color:#17664d}
+.class-label{font-size:.65rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#829087}
+.class-value{font-size:.83rem;font-weight:800;color:#244b39;margin-top:3px}
+.class-lock{font-size:.67rem;color:#7c8d84}
+.form-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:25px;padding-top:20px;border-top:1px solid #edf2ef}
+.cancel{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border:1px solid #dce6e0;border-radius:10px;background:#fff;color:#52665b;text-decoration:none;font-size:.75rem;font-weight:800;transition:.2s}
+.cancel:hover{background:#f4f7f5;color:#203d2e}
+.save{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:12px 19px;border:0;border-radius:10px;background:linear-gradient(110deg,#0b654b,#147b5c);color:#fff;font-size:.76rem;font-weight:800;box-shadow:0 7px 16px #0b654b25;transition:.2s}
+.save:hover{background:linear-gradient(110deg,#073b2e,#0b654b);transform:translateY(-1px)}
+@media(max-width:700px){.page{width:calc(100% - 24px);margin:20px auto 35px}.topbar{align-items:flex-start}.identity{gap:10px}.logo{width:45px;height:45px;flex-basis:45px;border-radius:13px}.back{padding:9px 11px;font-size:.68rem}.subtitle{font-size:.7rem}.card-banner{padding:19px}.banner-row{align-items:flex-start;flex-direction:column}.form-body{padding:19px}.field-grid{grid-template-columns:1fr;gap:0}.class-panel{align-items:flex-start;flex-direction:column}.form-actions{justify-content:stretch}.form-actions>*{flex:1}}
+@media(max-width:430px){.topbar{flex-direction:column}.back{align-self:flex-start}.form-actions{flex-direction:column-reverse}.form-actions>*{width:100%}}
+</style>
+</head>
+<body>
+<main class="page">
+<header class="topbar">
+  <div class="identity">
+    <div class="logo"><i class="fa-solid fa-users-gear"></i></div>
+    <div>
+      <div class="eyebrow">Coordinator workspace · Team administration</div>
+      <h1>Modify Domain & Team Details</h1>
+      <div class="subtitle">Update the saved project information and team roster.</div>
+    </div>
+  </div>
+  <a class="back" href="{% url 'coordinator_modify_teams' %}"><i class="fa-solid fa-arrow-left"></i> Back to teams</a>
+</header>
+
+{% if messages %}
+<div class="alert-stack">
+  {% for message in messages %}
+  <div class="alert {% if message.tags == 'error' %}alert-danger{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} py-2 mb-2">{{ message }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<section class="editor-card">
+  <div class="card-banner">
+    <div class="banner-row">
+      <div>
+        <h2 class="banner-title"><i class="fa-solid fa-pen-to-square me-2"></i>Team information editor</h2>
+        <p class="banner-copy">Make changes to the selected team's project title, domain or members. Review documents and related records are retained when the project title is renamed.</p>
+      </div>
+      <span class="team-id"><i class="fa-solid fa-hashtag"></i> Team {{ team.id }}</span>
+    </div>
+  </div>
+
+  <form method="post" class="form-body">
+    {% csrf_token %}
+    <div class="intro">
+      <i class="fa-solid fa-shield-halved"></i>
+      <div><strong>Existing team record</strong><br>Changes are saved directly to this team. Student registration numbers are checked to prevent assigning a student to two different teams.</div>
+    </div>
+
+    <div class="section-head">
+      <span class="section-icon"><i class="fa-solid fa-diagram-project"></i></span>
+      <div><h2>Project information</h2><p>Update the project's name and academic domain.</p></div>
+    </div>
+
+    <div class="field-grid">
+      <div class="field">
+        <label class="form-label" for="project_title">Project title <span class="required">*</span></label>
+        <input class="form-control" id="project_title" name="project_title" value="{{ form_project_title }}" maxlength="255" placeholder="Enter the project title" required>
+      </div>
+      <div class="field">
+        <label class="form-label" for="domain">Project domain <span class="required">*</span></label>
+        <input class="form-control" id="domain" name="domain" value="{{ form_domain }}" placeholder="e.g. Artificial Intelligence" required>
+      </div>
+    </div>
+
+    <div class="section-head mt-2">
+      <span class="section-icon"><i class="fa-solid fa-users"></i></span>
+      <div><h2>Team roster</h2><p>Keep the member order correct; the first registration number is the team leader.</p></div>
+    </div>
+
+    <div class="roster-box">
+      <div class="roster-head">
+        <label class="roster-title" for="members"><i class="fa-solid fa-id-card me-2"></i>Student registration numbers</label>
+        <span class="roster-tag">3–4 MEMBERS</span>
+      </div>
+      <textarea class="form-control" id="members" name="members" rows="5" required>{{ member_ids_text }}</textarea>
+      <div class="form-text">Enter 3 or 4 registration numbers, one per line or separated by commas. Each number must belong to a registered student and cannot already be assigned to another team. The first number is treated as the team leader.</div>
+    </div>
+
+    <div class="class-panel">
+      <div class="class-meta">
+        <span class="class-icon"><i class="fa-solid fa-graduation-cap"></i></span>
+        <div><div class="class-label">Registered class</div><div class="class-value">{{ team.student_class|default:"Not available" }}</div></div>
+      </div>
+      <span class="class-lock"><i class="fa-solid fa-lock me-1"></i>Class is managed by the student records</span>
+    </div>
+
+    <div class="form-actions">
+      <a class="cancel" href="{% url 'coordinator_modify_teams' %}"><i class="fa-solid fa-xmark"></i> Cancel</a>
+      <button class="save" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save team changes</button>
+    </div>
+  </form>
+</section>
+</main>
+</body>
+</html>
