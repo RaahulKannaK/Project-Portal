@@ -47,7 +47,7 @@ from allocation.views import (
     
     # ---------------- Team & Allocation ----------------
     create_team, add_men, allocate_view, save_allocations,
-    mentor_list, team_list, approve_team, modify_team, coordinator_modify_teams, coordinator_edit_team,
+    mentor_list, team_list, approve_team, modify_team,
     
     # ---------------- Mentor Reviews ----------------
     zero_men, one_men, two_men, three_men,
