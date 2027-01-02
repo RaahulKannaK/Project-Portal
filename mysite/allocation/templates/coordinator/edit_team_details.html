@@ -10,7 +10,7 @@
 @media(max-width:600px){.page{margin:20px auto;padding:0 12px}.top{align-items:flex-start}.brand h1{font-size:1.08rem}.cardx{padding:18px}}
 </style></head><body><main class="page">
 <header class="top"><div class="brand"><div class="brand-icon"><i class="fas fa-pen-to-square"></i></div><div><h1>Modify Domain & Team Details</h1><div class="sub">Team #{{ team.id }} · {{ team.student_class }}</div></div></div><a class="back" href="{% url 'coordinator_modify_teams' %}"><i class="fas fa-arrow-left me-2"></i>Back to teams</a></header>
-{% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} py-2">{{ message }}</div>{% endfor %}{% endif %}
+{% if messages %}{% for message in messages %}<div class="alert {% if message.tags == 'error' %}alert-danger{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} py-2">{{ message }}</div>{% endfor %}{% endif %}
 <form method="post" class="cardx">{% csrf_token %}
 <div class="intro"><i class="fas fa-circle-info me-2"></i>Changes are saved directly to this team. Existing review uploads, remarks and mentor allocation references are kept linked when the project title is renamed.</div>
 <div class="mb-3"><label class="form-label" for="project_title">Project title</label><input class="form-control" id="project_title" name="project_title" value="{{ team.project_title|default:'' }}" maxlength="255" required></div>
