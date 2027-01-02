@@ -2118,7 +2118,7 @@ def build_announcement_review_status(announcement):
     stage_slug = (announcement.review_stage or "").strip().lower()
     stage = ReviewStage.objects.filter(slug=stage_slug).first()
     if not stage:
-        return {"announcement": announcement, "teams": [], "total": 0, "submitted": 0}
+        return {"announcement": announcement, "teams": [], "total": 0, "submitted": 0, "pending": 0}
 
     slug_text = stage_slug.replace("_", "-")
     aliases = [stage_slug, slug_text]
