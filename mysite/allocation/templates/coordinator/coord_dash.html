@@ -1295,15 +1295,42 @@
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
             <div><h4 class="mb-1"><i class="fas fa-chart-line me-2"></i>Review Status</h4><p class="text-muted mb-0">Deadlines and document scope are taken directly from your published announcements.</p></div>
           </div>
-          {% for item in deadline_announcements %}
+          {% for status in review_deadline_status %}
             <div class="card p-3 mb-3 border-start border-4 border-primary">
+              {% with item=status.announcement %}
               <div class="d-flex justify-content-between flex-wrap gap-2">
                 <div><span class="badge text-bg-warning">Deadline</span> <strong class="ms-1">{{ item.title }}</strong>
-                  <div class="small text-muted mt-1">{{ item.review_stage }}{% if item.review_document_name %} · {{ item.review_document_name }}{% else %} · All documents in scope{% endif %}</div>
+                  <div class="small text-muted mt-1">{{ item.review_stage }}{% if item.review_document_name %} · {{ item.review_document_name }}{% else %} · All active required documents{% endif %}</div>
                 </div>
                 <div class="text-end"><strong>{{ item.deadline_date|date:"d M Y" }}</strong><div class="small text-muted">{{ item.deadline_time|time:"h:i A" }}</div></div>
               </div>
-              <div class="small text-muted mt-2">Audience: {{ item.get_target_role_display }}. Team-level submission tracking and late-permission workflow will use this deadline scope.</div>
+              {% endwith %}
+              <div class="d-flex gap-3 flex-wrap small my-3">
+                <span><strong>{{ status.submitted }}</strong> submitted</span>
+                <span><strong>{{ status.total|add:"-"|add:status.submitted }}</strong> pending (see team rows below)</span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                  <thead><tr><th>Team</th><th>Required document</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {% for team in status.teams %}
+                      {% if team.checks %}
+                        {% for check in team.checks %}
+                          <tr>
+                            {% if forloop.first %}<td rowspan="{{ team.checks|length }}">{{ team.team_name }}</td>{% endif %}
+                            <td>{{ check.name }}</td>
+                            <td>{% if check.submitted %}<span class="badge text-bg-success">Submitted</span>{% else %}<span class="badge text-bg-danger">Not submitted</span>{% endif %}</td>
+                          </tr>
+                        {% endfor %}
+                      {% else %}
+                        <tr><td>{{ team.team_name }}</td><td colspan="2" class="text-muted">No active required documents configured for this stage.</td></tr>
+                      {% endif %}
+                    {% empty %}
+                      <tr><td colspan="3" class="text-muted">No teams found.</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
             </div>
           {% empty %}
             <div class="alert alert-light border">No review deadlines have been published yet. Create a Deadline announcement and select a review stage/document to have it appear here.</div>
