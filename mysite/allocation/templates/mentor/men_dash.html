@@ -503,7 +503,6 @@
           </div>
           <div class="spotlight-controls">
             <button type="button" class="spotlight-control" data-spotlight-prev aria-label="Previous announcement"><i class="fas fa-chevron-left"></i></button>
-            <button type="button" class="spotlight-control" data-spotlight-toggle aria-label="Pause automatic announcements" title="Pause"><i class="fas fa-pause"></i></button>
             <button type="button" class="spotlight-control" data-spotlight-next aria-label="Next announcement"><i class="fas fa-chevron-right"></i></button>
           </div>
         </div>
@@ -1246,7 +1245,6 @@ setInterval(updateAnnouncementCountdowns,1000);
   const slides=Array.from(root.querySelectorAll('[data-spotlight-slide]'));
   const dots=Array.from(root.querySelectorAll('[data-spotlight-go]'));
   const counter=root.querySelector('#spotlightCounter');
-  const toggle=root.querySelector('[data-spotlight-toggle]');
   if(!slides.length) return;
   let current=Math.max(0,slides.findIndex(s=>s.classList.contains('is-active')));
   let paused=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1258,11 +1256,10 @@ setInterval(updateAnnouncementCountdowns,1000);
     if(counter) counter.textContent=String(current+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0');
   }
   function stop(){if(timer){clearInterval(timer);timer=null;}}
-  function start(){stop();if(!paused&&slides.length>1)timer=setInterval(()=>show(current+1),7000);if(toggle){toggle.innerHTML=paused?'<i class="fas fa-play"></i>':'<i class="fas fa-pause"></i>';toggle.setAttribute('aria-label',paused?'Resume automatic announcements':'Pause automatic announcements');toggle.title=paused?'Play':'Pause';}}
+  function start(){stop();if(!paused&&slides.length>1)timer=setInterval(()=>show(current+1),7000);}
   root.querySelector('[data-spotlight-prev]')?.addEventListener('click',()=>{show(current-1);start();});
   root.querySelector('[data-spotlight-next]')?.addEventListener('click',()=>{show(current+1);start();});
   dots.forEach(dot=>dot.addEventListener('click',()=>{show(Number(dot.dataset.spotlightGo)||0);start();}));
-  toggle?.addEventListener('click',()=>{paused=!paused;start();});
   root.addEventListener('mouseenter',stop);
   root.addEventListener('mouseleave',start);
   root.addEventListener('focusin',stop);
