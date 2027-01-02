@@ -1034,6 +1034,14 @@
                         <div class="tick-desc">Team composition needs to be changed</div>
                     </div>
                 </div>
+
+                <div class="tick-item" id="tickItemClass" onclick="toggleTick(this, 'class_section')">
+                    <input type="checkbox" id="tickClass" value="class_section">
+                    <div>
+                        <label for="tickClass">Class / Section</label>
+                        <div class="tick-desc">Registered class or section needs correction</div>
+                    </div>
+                </div>
             </div>
 
             <textarea 
@@ -1114,6 +1122,7 @@
                 needs_update_problem: {{ t.needs_update_problem|yesno:"true,false" }},
                 needs_update_domain: {{ t.needs_update_domain|yesno:"true,false" }},
                 needs_update_members: {{ t.needs_update_members|yesno:"true,false" }},
+                needs_update_class: {{ t.needs_update_class|yesno:"true,false" }},
                 modification_reason: '{{ t.modification_reason|default:""|escapejs }}'
             }{% if not forloop.last %},{% endif %}
             {% endfor %}
@@ -1146,6 +1155,7 @@
                     if (data.needs_update_problem) fields.push('problem_statement');
                     if (data.needs_update_domain) fields.push('domain');
                     if (data.needs_update_members) fields.push('team_members');
+                    if (data.needs_update_class) fields.push('class_section');
                     
                     if (fields.length > 0) {
                         pendingActions.modified.set(id, {
@@ -1339,6 +1349,7 @@
                     if (field === 'problem_statement') { itemId = 'tickItemProblem'; checkboxId = 'tickProblem'; }
                     else if (field === 'domain') { itemId = 'tickItemDomain'; checkboxId = 'tickDomain'; }
                     else if (field === 'team_members') { itemId = 'tickItemMembers'; checkboxId = 'tickMembers'; }
+                    else if (field === 'class_section') { itemId = 'tickItemClass'; checkboxId = 'tickClass'; }
                     
                     const item = document.getElementById(itemId);
                     const checkbox = document.getElementById(checkboxId);
@@ -1426,6 +1437,7 @@
                 if (dbData.needs_update_problem) dbFields.push('problem_statement');
                 if (dbData.needs_update_domain) dbFields.push('domain');
                 if (dbData.needs_update_members) dbFields.push('team_members');
+                if (dbData.needs_update_class) dbFields.push('class_section');
                 return JSON.stringify(dbFields.sort()) !== JSON.stringify(data.fields.sort()) || 
                        dbData.modification_reason !== data.reason;
             });
@@ -1466,6 +1478,7 @@
                             teamData[id].needs_update_problem = data.fields.includes('problem_statement');
                             teamData[id].needs_update_domain = data.fields.includes('domain');
                             teamData[id].needs_update_members = data.fields.includes('team_members');
+                            teamData[id].needs_update_class = data.fields.includes('class_section');
                             teamData[id].modification_reason = data.reason;
                         }
                     });
