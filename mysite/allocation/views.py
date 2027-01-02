@@ -2180,6 +2180,7 @@ def build_announcement_review_status(announcement):
         "teams": teams,
         "total": len(teams),
         "submitted": sum(1 for team in teams if team["submitted"]),
+        "pending": sum(1 for team in teams if not team["submitted"]),
     }
 
 
