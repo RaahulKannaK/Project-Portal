@@ -204,7 +204,7 @@ def student_dashboard(request):
         "needs_update_problem", "needs_update_members", "modification_reason"
     ):
         candidate_ids = [
-            part.strip() for part in re.split(r"[,;|\\n\\r]+", candidate.members or "")
+            part.strip() for part in re.split(r"[,;|\n\r]+", candidate.members or "")
             if part.strip()
         ]
         if normalized_student_id and any(
@@ -2773,7 +2773,7 @@ def modify_student_domain(request):
         "needs_update_problem", "needs_update_members", "modification_reason"
     ):
         ids = [
-            part.strip() for part in re.split(r"[,;|\\n\\r]+", candidate.members or "")
+            part.strip() for part in re.split(r"[,;|\n\r]+", candidate.members or "")
             if part.strip()
         ]
         if any(member.casefold() == normalized_student_id for member in ids):
