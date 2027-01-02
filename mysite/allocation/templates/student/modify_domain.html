@@ -96,6 +96,9 @@ h1{font-size:clamp(1.2rem,2.5vw,1.65rem);font-weight:800;letter-spacing:-.035em;
   <div>
     <strong>Domain update requested by the coordinator</strong>
     <p>Every registered member of this team can view this request. Please coordinate with your teammates and submit the corrected domain once.</p>
+    {% if team.modification_reason %}
+    <p style="margin-top:8px;padding:9px 11px;border-radius:9px;background:#fffdf5;border:1px solid #f2e7c9;color:#795a1b"><strong>Coordinator note:</strong> {{ team.modification_reason }}</p>
+    {% endif %}
   </div>
   <span class="notice-count" title="Pending domain update">{{ domain_update_count }}</span>
 </section>
