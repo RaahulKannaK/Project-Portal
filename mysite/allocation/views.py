@@ -5174,47 +5174,51 @@ def coordinator_edit_team(request, team_id):
         submitted_members = request.POST.get("members", "")
         new_member_ids = [part.strip() for part in re.split(r"[,;|\n\r]+", submitted_members) if part.strip()]
         new_member_ids = list(dict.fromkeys(new_member_ids))
+        roster_changed = new_member_ids != member_ids
 
         errors = []
         if not project_title:
             errors.append("Project title is required.")
         if not domain:
             errors.append("Domain is required.")
-        if len(new_member_ids) not in (3, 4):
+        if roster_changed and len(new_member_ids) not in (3, 4):
             errors.append("A team must contain 3 or 4 members.")
 
         duplicate_title = Team.objects.filter(project_title__iexact=project_title).exclude(id=team.id).exists() if project_title else False
         if duplicate_title:
             errors.append("Another team already uses this project title.")
 
-        students_by_id = {student.student_id: student for student in Student.objects.filter(student_id__in=new_member_ids)}
-        missing_ids = [sid for sid in new_member_ids if sid not in students_by_id]
-        if missing_ids:
-            errors.append("Student registration number(s) not found: " + ", ".join(missing_ids))
+        students_by_id = {}
+        if roster_changed:
+            students_by_id = {student.student_id: student for student in Student.objects.filter(student_id__in=new_member_ids)}
+            missing_ids = [sid for sid in new_member_ids if sid not in students_by_id]
+            if missing_ids:
+                errors.append("Student registration number(s) not found: " + ", ".join(missing_ids))
 
-        # Prevent a student from being assigned to two different teams.
-        if new_member_ids:
-            requested = {sid.casefold() for sid in new_member_ids}
-            conflicts = []
-            for other in Team.objects.exclude(id=team.id).only("members"):
-                other_ids = [part.strip() for part in re.split(r"[,;|\n\r]+", other.members or "") if part.strip()]
-                conflicts.extend(sid for sid in other_ids if sid.casefold() in requested)
-            if conflicts:
-                errors.append("These students already belong to another team: " + ", ".join(sorted(set(conflicts))))
+            # Prevent a student from being assigned to two different teams.
+            if new_member_ids:
+                requested = {sid.casefold() for sid in new_member_ids}
+                conflicts = []
+                for other in Team.objects.exclude(id=team.id).only("members"):
+                    other_ids = [part.strip() for part in re.split(r"[,;|\n\r]+", other.members or "") if part.strip()]
+                    conflicts.extend(sid for sid in other_ids if sid.casefold() in requested)
+                if conflicts:
+                    errors.append("These students already belong to another team: " + ", ".join(sorted(set(conflicts))))
 
         if errors:
             for error in errors:
                 messages.error(request, error)
         else:
             old_title = team.project_title
-            names = [students_by_id[sid].name for sid in new_member_ids]
+            names = [students_by_id[sid].name for sid in new_member_ids] if roster_changed else None
             with transaction.atomic():
                 team.project_title = project_title
                 team.domain = domain.upper()
-                team.members = ",".join(new_member_ids)
-                team.member_names = ",".join(names)
-                if team.leader_id not in new_member_ids:
-                    team.leader_id = new_member_ids[0]
+                if roster_changed:
+                    team.members = ",".join(new_member_ids)
+                    team.member_names = ",".join(names)
+                    if team.leader_id not in new_member_ids:
+                        team.leader_id = new_member_ids[0]
                 team.needs_update_problem = False
                 team.needs_update_domain = False
                 team.needs_update_members = False
