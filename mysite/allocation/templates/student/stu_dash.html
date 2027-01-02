@@ -575,6 +575,44 @@ body{
 @media(prefers-reduced-motion:reduce){.latest-news-track{animation:none}.latest-news-window{overflow-x:auto}}
 @media(max-width:600px){.latest-news-label{padding:0 11px;font-size:.65rem}.latest-news-bar{min-height:49px}.latest-news-item{font-size:.75rem}}
 
+
+/* Interactive announcement centre: type-specific visual language */
+.announcement-filterbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px;background:#f7f8fc;border-bottom:1px solid #e8eaf2}
+.announcement-filter{border:1px solid #d9ddec;background:#fff;color:#596078;border-radius:999px;padding:8px 13px;font-size:.75rem;font-weight:800;transition:.2s}
+.announcement-filter:hover,.announcement-filter.active{background:var(--primary);border-color:var(--primary);color:#fff;transform:translateY(-1px)}
+.announcement-detail-card[hidden],.mentor-ann-card[hidden]{display:none!important}
+.announcement-detail-card,.mentor-ann-card{position:relative;overflow:hidden;border-radius:18px}
+.announcement-detail-card.type-deadline,.mentor-ann-card.deadline{border:1px solid #f2d49a;background:linear-gradient(145deg,#fffaf0,#fff 68%)}
+.announcement-detail-card.type-schedule,.mentor-ann-card.schedule{border:1px solid #b8ddf3;background:linear-gradient(145deg,#eff9ff,#fff 68%)}
+.announcement-detail-card.type-instruction,.mentor-ann-card.instruction{border:1px solid #d8c8f4;background:linear-gradient(145deg,#f7f2ff,#fff 68%)}
+.announcement-hero{display:flex;align-items:center;gap:14px;padding:15px 16px;margin:12px 0 15px;border-radius:15px}
+.type-deadline .announcement-hero{background:linear-gradient(120deg,#fff0cf,#fff8e9);color:#825000}
+.type-schedule .announcement-hero{background:linear-gradient(120deg,#dff3ff,#f1faff);color:#075985}
+.type-instruction .announcement-hero{background:linear-gradient(120deg,#ece3ff,#f8f4ff);color:#58369a}
+.announcement-hero-icon{width:48px;height:48px;flex:0 0 48px;border-radius:15px;display:grid;place-items:center;font-size:1.25rem;background:rgba(255,255,255,.8);box-shadow:0 5px 14px rgba(40,40,70,.08)}
+.announcement-hero-copy strong{display:block;font-size:.83rem;letter-spacing:.04em;text-transform:uppercase}
+.announcement-hero-copy span{display:block;font-size:.78rem;opacity:.8;margin-top:3px}
+.deadline-clock-layout{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.deadline-clock-face{width:62px;height:62px;flex:0 0 62px;border:4px solid #d69a32;border-radius:50%;position:relative;background:radial-gradient(circle,#fff 0 56%,#fff3d9 57%);box-shadow:0 5px 14px rgba(151,94,9,.14)}
+.deadline-clock-face:before{content:"";position:absolute;width:3px;height:19px;background:#9b650d;left:26px;top:10px;border-radius:3px;transform-origin:bottom center;animation:deadlineHourHand 12s linear infinite}
+.deadline-clock-face:after{content:"";position:absolute;width:2px;height:23px;background:#e05252;left:27px;top:6px;border-radius:3px;transform-origin:bottom center;animation:deadlineSecondHand 2s linear infinite}
+.deadline-clock-pin{position:absolute;left:24px;top:25px;width:8px;height:8px;border-radius:50%;background:#825000;z-index:2}
+@keyframes deadlineHourHand{to{transform:rotate(360deg)}}@keyframes deadlineSecondHand{to{transform:rotate(360deg)}}
+.deadline-digital{display:flex;gap:6px;flex-wrap:wrap}
+.deadline-unit{min-width:54px;padding:8px 7px;text-align:center;border-radius:10px;background:#fff;border:1px solid #f1d9aa;box-shadow:0 3px 9px rgba(125,83,14,.06)}
+.deadline-unit b{display:block;font-size:1.08rem;line-height:1.2;font-variant-numeric:tabular-nums;color:#805000}
+.deadline-unit small{display:block;margin-top:3px;font-size:.58rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#9b7a45}
+.deadline-live-label{font-size:.68rem;font-weight:800;color:#95610b;margin-top:8px}
+.deadline-live-label:before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#20a66a;box-shadow:0 0 0 4px rgba(32,166,106,.12);animation:deadlinePulse 1.5s infinite}
+@keyframes deadlinePulse{50%{opacity:.45;box-shadow:0 0 0 7px rgba(32,166,106,0)}}
+.schedule-details{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.schedule-chip{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:11px;background:#eff8ff;border:1px solid #d4eafa;color:#075985;font-size:.78rem;font-weight:700}
+.instruction-callout{display:flex;gap:12px;padding:14px;border-radius:13px;background:#f5f0ff;border:1px solid #e4d8ff;color:#51358d;margin:12px 0}
+.instruction-callout i{font-size:1.15rem;margin-top:2px}
+.instruction-callout strong{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.instruction-callout p{margin:0;font-size:.84rem;line-height:1.55}
+@media(max-width:520px){.announcement-filterbar{padding:11px;gap:6px}.announcement-filter{padding:7px 10px;font-size:.68rem}.deadline-clock-layout{gap:10px}.deadline-clock-face{width:52px;height:52px;flex-basis:52px}.deadline-clock-face:before{left:21px}.deadline-clock-face:after{left:22px}.deadline-clock-pin{left:19px;top:20px}.deadline-unit{min-width:46px;padding:7px 5px}}
+@media(prefers-reduced-motion:reduce){.deadline-clock-face:before,.deadline-clock-face:after,.deadline-live-label:before{animation:none}}
 </style>
 </head>
 
@@ -715,7 +753,16 @@ body{
                 </div>
               {% endif %}
               <div class="status-icon {% if status.acknowledged_at %}acknowledged{% else %}pending{% endif %}">
-                {% if status.acknowledged_at %}
+                {% if status.announcement.ann_type == "schedule" %}
+          <div class="schedule-details">
+            {% if status.announcement.schedule_date %}<span class="schedule-chip"><i class="fas fa-calendar-day"></i>{{ status.announcement.schedule_date|date:"D, d M Y" }}</span>{% endif %}
+            {% if status.announcement.schedule_time %}<span class="schedule-chip"><i class="fas fa-clock"></i>{{ status.announcement.schedule_time }}</span>{% endif %}
+            {% if status.announcement.venue %}<span class="schedule-chip"><i class="fas fa-location-dot"></i>{{ status.announcement.venue }}</span>{% endif %}
+          </div>
+          {% elif status.announcement.ann_type == "instruction" %}
+          <div class="instruction-callout"><i class="fas fa-clipboard-list"></i><div><strong>Coordinator guidance</strong><p>{{ status.announcement.message|default:"Please follow the instructions shared by your coordinator."|linebreaksbr }}</p></div></div>
+          {% endif %}
+          {% if status.acknowledged_at %}
                   <i class="fas fa-check"></i>
                 {% else %}
                   <i class="fas fa-bell"></i>
@@ -749,10 +796,17 @@ body{
     </button>
   </div>
   
-  <div class="slide-panel-body" id="panelBody">
+<div class="announcement-filterbar" role="group" aria-label="Filter announcements">
+    <button type="button" class="announcement-filter active" data-ann-filter="all" onclick="filterAnnouncements('all', this)">All updates</button>
+    <button type="button" class="announcement-filter" data-ann-filter="deadline" onclick="filterAnnouncements('deadline', this)"><i class="fas fa-clock me-1"></i>Deadlines</button>
+    <button type="button" class="announcement-filter" data-ann-filter="schedule" onclick="filterAnnouncements('schedule', this)"><i class="fas fa-calendar-check me-1"></i>Schedules</button>
+    <button type="button" class="announcement-filter" data-ann-filter="instruction" onclick="filterAnnouncements('instruction', this)"><i class="fas fa-circle-info me-1"></i>Instructions</button>
+  </div>
+    <div class="slide-panel-body" id="panelBody">
     {% for status in announcements %}
-      <div class="announcement-detail-card mb-4" id="announcement-{{ status.id }}">
+      <div class="announcement-detail-card mb-4 type-{{ status.announcement.ann_type|lower }}" data-announcement-type="{{ status.announcement.ann_type|lower }}" id="announcement-{{ status.id }}">
         <span class="panel-type-badge">{{ status.announcement.ann_type|title }}</span>
+        {% if status.announcement.ann_type == "deadline" %}<div class="announcement-hero"><div class="announcement-hero-icon"><i class="fas fa-hourglass-half"></i></div><div class="announcement-hero-copy"><strong>Deadline tracker</strong><span>Live time remaining until submission closes</span></div></div>{% elif status.announcement.ann_type == "schedule" %}<div class="announcement-hero"><div class="announcement-hero-icon"><i class="fas fa-calendar-check"></i></div><div class="announcement-hero-copy"><strong>Scheduled event</strong><span>Check the event date, time and venue below</span></div></div>{% else %}<div class="announcement-hero"><div class="announcement-hero-icon"><i class="fas fa-list-check"></i></div><div class="announcement-hero-copy"><strong>Action required</strong><span>Read the guidance and follow the coordinator instructions</span></div></div>{% endif %}
         <h5 style="color: var(--primary); margin-bottom: 15px; font-weight: 600;">{{ status.announcement.title }}</h5>
         
         <p class="panel-description">{{ status.announcement.message|default:"" }}</p>
@@ -787,9 +841,8 @@ body{
           {% endif %}
           
           {% if status.announcement.ann_type == "deadline" and status.announcement.deadline_date %}
-          <div class="announcement-countdown-wrap">
-            <small><i class="fas fa-hourglass-half me-1"></i>Time remaining</small>
-            <span class="announcement-countdown" data-deadline-date="{{ status.announcement.deadline_date|date:'Y-m-d' }}" data-deadline-time="{{ status.announcement.deadline_time|time:'H:i:s'|default:'23:59:59' }}">Calculating…</span>
+          <div class="announcement-countdown-wrap" data-deadline-date="{{ status.announcement.deadline_date|date:'Y-m-d' }}" data-deadline-time="{{ status.announcement.deadline_time|time:'H:i:s'|default:'23:59:59' }}">
+            <div class="deadline-clock-layout"><div class="deadline-clock-face" aria-hidden="true"><span class="deadline-clock-pin"></span></div><div><small><i class="fas fa-satellite-dish me-1"></i>Live countdown</small><div class="deadline-digital"><span class="deadline-unit" data-count-unit="days"><b>--</b><small>Days</small></span><span class="deadline-unit" data-count-unit="hours"><b>--</b><small>Hours</small></span><span class="deadline-unit" data-count-unit="mins"><b>--</b><small>Mins</small></span><span class="deadline-unit" data-count-unit="secs"><b>--</b><small>Secs</small></span></div><div class="deadline-live-label deadline-countdown-value">Calculating…</div></div></div>
           </div>
           {% endif %}
           {% if status.acknowledged_at %}
@@ -935,19 +988,30 @@ overviewLink.addEventListener('click', (e)=>{
 });
 
 
+function filterAnnouncements(type, button){
+  document.querySelectorAll('.announcement-filter').forEach(function(item){item.classList.toggle('active',item===button);});
+  document.querySelectorAll('[data-announcement-type]').forEach(function(card){
+    card.hidden = type !== 'all' && card.dataset.announcementType !== type;
+  });
+}
 function updateAnnouncementCountdowns(){
   const now=Date.now();
   document.querySelectorAll('[data-deadline-date][data-deadline-time]').forEach(function(node){
     const date=node.dataset.deadlineDate, time=node.dataset.deadlineTime || '23:59:59';
     const target=new Date(date+'T'+time).getTime();
-    if(!Number.isFinite(target)){node.textContent='Deadline time unavailable';return;}
+    const value=node.querySelector('.deadline-countdown-value') || node;
+    if(!Number.isFinite(target)){value.textContent='Time unavailable';return;}
     const remaining=target-now;
-    if(remaining<=0){node.textContent='Deadline passed';node.classList.add('is-expired');return;}
+    if(remaining<=0){value.textContent='Deadline passed';node.classList.add('is-expired');return;}
     const days=Math.floor(remaining/86400000);
     const hours=Math.floor((remaining%86400000)/3600000);
     const minutes=Math.floor((remaining%3600000)/60000);
     const seconds=Math.floor((remaining%60000)/1000);
-    node.textContent=(days?days+'d ':'')+hours+'h '+minutes+'m '+seconds+'s left';
+    const parts=[['days',days],['hours',hours],['mins',minutes],['secs',seconds]];
+    const units=node.querySelectorAll('[data-count-unit]');
+    if(units.length){
+      units.forEach(function(unit){const key=unit.dataset.countUnit;const part=parts.find(p=>p[0]===key);if(part)unit.querySelector('b').textContent=String(part[1]).padStart(2,'0');});
+    }else{value.textContent=(days?days+'d ':'')+hours+'h '+minutes+'m '+seconds+'s left';}
   });
 }
 updateAnnouncementCountdowns();
