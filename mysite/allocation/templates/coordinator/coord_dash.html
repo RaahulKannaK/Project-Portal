@@ -442,6 +442,7 @@
     }
 
 
+    .review-nav-card{width:100%;text-align:left;font:inherit;cursor:pointer}.review-nav-card[aria-pressed="true"]{border-color:#398a75;background:#f0f8f4;box-shadow:0 0 0 2px rgba(57,138,117,.09)}
     /* Review Centre: clear sections, compact stage cards and readable tracking */
     .review-hub{padding:clamp(16px,2.5vw,30px)}
     .review-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:24px 28px;border-radius:18px;background:linear-gradient(120deg,#073b32,#176d5a);color:#fff}
@@ -1278,8 +1279,8 @@
           </div>
 
           <div class="review-nav-cards mb-4">
-            <a href="#reviewSetup" class="review-nav-card"><span class="review-nav-icon"><i class="fas fa-sliders"></i></span><span><strong>Review Setup</strong><small>Stages and document rules</small></span><i class="fas fa-arrow-right ms-auto"></i></a>
-            <a href="#reviewTracking" class="review-nav-card"><span class="review-nav-icon tracking"><i class="fas fa-chart-simple"></i></span><span><strong>Submission Tracking</strong><small>Deadline-wise team progress</small></span><i class="fas fa-arrow-right ms-auto"></i></a>
+            <button type="button" class="review-nav-card" data-review-panel="setup" aria-controls="reviewSetup" aria-pressed="true" onclick="switchReviewPanel('setup')"><span class="review-nav-icon"><i class="fas fa-sliders"></i></span><span><strong>Review Setup</strong><small>Stages and document rules</small></span><i class="fas fa-arrow-right ms-auto"></i></button>
+            <button type="button" class="review-nav-card" data-review-panel="tracking" aria-controls="reviewTracking" aria-pressed="false" onclick="switchReviewPanel('tracking')"><span class="review-nav-icon tracking"><i class="fas fa-chart-simple"></i></span><span><strong>Submission Tracking</strong><small>Deadline-wise team progress</small></span><i class="fas fa-arrow-right ms-auto"></i></button>
           </div>
 
           <section id="reviewSetup" class="review-section-block">
@@ -1323,7 +1324,7 @@
             <div class="review-note"><i class="fas fa-circle-info me-2"></i>Disabling a requirement stops it from being required for new submissions. Previously uploaded files are retained.</div>
           </section>
 
-          <section id="reviewTracking" class="review-section-block mt-5">
+          <section id="reviewTracking" class="review-section-block mt-5" hidden>
             <div class="review-section-heading"><div><span class="review-step">02</span><h4>Submission Tracking</h4><p>Each published deadline appears separately. Open a deadline to inspect team-wise submission status.</p></div><span class="review-count">{{ review_deadline_status|length }} deadlines</span></div>
             <div class="review-search-wrap mb-3"><i class="fas fa-search"></i><input id="reviewTeamSearch" class="form-control" type="search" placeholder="Search a project / team name across the status lists…" oninput="filterReviewTeams()"><span class="small text-muted">Live search</span></div>
             {% for status in review_deadline_status %}
@@ -1478,6 +1479,20 @@
       Object.entries(panels).forEach(([key, panel]) => {
         if (panel) panel.style.display = key === tab ? 'block' : 'none';
       });
+    }
+
+    function switchReviewPanel(panel) {
+      const setup = document.getElementById('reviewSetup');
+      const tracking = document.getElementById('reviewTracking');
+      if (!setup || !tracking) return;
+      const showTracking = panel === 'tracking';
+      setup.hidden = showTracking;
+      tracking.hidden = !showTracking;
+      document.querySelectorAll('.review-nav-card[data-review-panel]').forEach(card => {
+        const active = card.dataset.reviewPanel === panel;
+        card.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      if (showTracking) filterReviewTeams();
     }
 
     function filterReviewTeams() {
