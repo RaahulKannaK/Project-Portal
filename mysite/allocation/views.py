@@ -2557,20 +2557,28 @@ def create_team(request):
         if t.members:
             used_rolls.extend(t.members.split(","))
 
-    # Find existing team for this student
+    # Team roster imports and older records may carry a class label that differs
+    # from the class inferred at login. Membership is the reliable source of truth.
+    def _member_ids(raw_members):
+        return [part.strip() for part in re.split(r"[,;|\\n\\r]+", raw_members or "") if part.strip()]
+
+    all_teams = list(Team.objects.all().only("id", "project_title", "student_class", "domain", "members", "member_names", "leader_id", "status", "needs_update_problem", "needs_update_domain", "needs_update_members", "modification_reason"))
+    used_rolls = []
     existing_team = None
-    for t in Team.objects.filter(student_class=student_class):
-        if t.members and student_id in t.members.split(","):
-            existing_team = t
-            break
-    
+    normalized_student_id = str(student_id or "").strip().casefold()
+    for team in all_teams:
+        team_member_ids = _member_ids(team.members)
+        used_rolls.extend(team_member_ids)
+        if normalized_student_id and any(member.casefold() == normalized_student_id for member in team_member_ids):
+            existing_team = team
+
     already_created = existing_team is not None
-    
-    # If updating, exclude current team members from used_rolls so they can be reselected
-    if existing_team and existing_team.members:
-        current_members = existing_team.members.split(",")
-        used_rolls = [r for r in used_rolls if r not in current_members]
-    
+
+    # Only unassigned classmates can be selected for a new team. Existing team
+    # members are excluded from this pool while their team details are displayed.
+    current_members = _member_ids(existing_team.members) if existing_team else []
+    current_member_set = {member.casefold() for member in current_members}
+    used_rolls = [member for member in used_rolls if member.casefold() not in current_member_set]
     classmates = Student.objects.filter(clas=student_class).exclude(student_id__in=used_rolls)
 
     # -------------------------
@@ -2704,12 +2712,15 @@ def create_team(request):
     leader_id = None
     
     if existing_team and existing_team.members:
-        ids = existing_team.members.split(",")
-        # Get leader_id from model, or default to first member for legacy teams
-        leader_id = getattr(existing_team, 'leader_id', None) or ids[0]
-        members_list = list(
-            Student.objects.filter(student_id__in=ids).values_list("student_id", "name")
-        )
+        ids = _member_ids(existing_team.members)
+        # Get leader_id from model, or default to the first listed member for legacy teams.
+        leader_id = getattr(existing_team, "leader_id", None) or (ids[0] if ids else None)
+        student_names = {
+            student.student_id: student.name
+            for student in Student.objects.filter(student_id__in=ids)
+        }
+        # Preserve the roster order saved by the coordinator/team import.
+        members_list = [(sid, student_names.get(sid, "Student record unavailable")) for sid in ids]
 
     return render(request, "student/create_team.html", {
         "classmates": classmates,
@@ -5145,6 +5156,92 @@ def team_list(request):
         'modify_count': modify_count,
     })
 
+
+
+def coordinator_modify_teams(request):
+    """Dedicated coordinator module for directly editing an existing team."""
+    if not request.session.get("coordinator_id"):
+        return redirect("login")
+    teams = Team.objects.all().order_by("project_title", "id")
+    return render(request, "coordinator/modify_teams.html", {"teams": teams})
+
+
+@require_http_methods(["GET", "POST"])
+def coordinator_edit_team(request, team_id):
+    """Edit project title, domain and roster without routing through student Create Team."""
+    if not request.session.get("coordinator_id"):
+        return redirect("login")
+
+    team = get_object_or_404(Team, id=team_id)
+    member_ids = [part.strip() for part in re.split(r"[,;|\\n\\r]+", team.members or "") if part.strip()]
+    if request.method == "POST":
+        project_title = request.POST.get("project_title", "").strip()
+        domain = request.POST.get("domain", "").strip()
+        submitted_members = request.POST.get("members", "")
+        new_member_ids = [part.strip() for part in re.split(r"[,;|\\n\\r]+", submitted_members) if part.strip()]
+        new_member_ids = list(dict.fromkeys(new_member_ids))
+
+        errors = []
+        if not project_title:
+            errors.append("Project title is required.")
+        if not domain:
+            errors.append("Domain is required.")
+        if len(new_member_ids) not in (3, 4):
+            errors.append("A team must contain 3 or 4 members.")
+
+        duplicate_title = Team.objects.filter(project_title__iexact=project_title).exclude(id=team.id).exists() if project_title else False
+        if duplicate_title:
+            errors.append("Another team already uses this project title.")
+
+        students_by_id = {student.student_id: student for student in Student.objects.filter(student_id__in=new_member_ids)}
+        missing_ids = [sid for sid in new_member_ids if sid not in students_by_id]
+        if missing_ids:
+            errors.append("Student registration number(s) not found: " + ", ".join(missing_ids))
+
+        # Prevent a student from being assigned to two different teams.
+        if new_member_ids:
+            requested = {sid.casefold() for sid in new_member_ids}
+            conflicts = []
+            for other in Team.objects.exclude(id=team.id).only("members"):
+                other_ids = [part.strip() for part in re.split(r"[,;|\\n\\r]+", other.members or "") if part.strip()]
+                conflicts.extend(sid for sid in other_ids if sid.casefold() in requested)
+            if conflicts:
+                errors.append("These students already belong to another team: " + ", ".join(sorted(set(conflicts))))
+
+        if errors:
+            for error in errors:
+                messages.error(request, error)
+        else:
+            old_title = team.project_title
+            names = [students_by_id[sid].name for sid in new_member_ids]
+            with transaction.atomic():
+                team.project_title = project_title
+                team.domain = domain.upper()
+                team.members = ",".join(new_member_ids)
+                team.member_names = ",".join(names)
+                if team.leader_id not in new_member_ids:
+                    team.leader_id = new_member_ids[0]
+                team.needs_update_problem = False
+                team.needs_update_domain = False
+                team.needs_update_members = False
+                team.modification_reason = ""
+                team.save()
+
+                # Keep title-based review, upload and allocation records connected
+                # when a coordinator renames a project.
+                if old_title and old_title != project_title:
+                    for model in (ProjectFile, ProjectDocument, ProjectRemarks, ZerothReviewRemark, FirstReviewRemark, SecondReviewRemark, ThirdReviewRemark, AllocationResult):
+                        model.objects.filter(team_name=old_title).update(team_name=project_title)
+                    ApprovedTeam.objects.filter(project_title=old_title).update(project_title=project_title)
+                    ModifyRequest.objects.filter(project_title=old_title).update(project_title=project_title)
+
+            messages.success(request, "Team details updated successfully.")
+            return redirect("coordinator_modify_teams")
+
+    return render(request, "coordinator/edit_team_details.html", {
+        "team": team,
+        "member_ids_text": "\\n".join(member_ids),
+    })
 
 def student_update_team(request):
     """
