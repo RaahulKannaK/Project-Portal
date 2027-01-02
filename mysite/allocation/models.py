@@ -323,6 +323,10 @@ class Announcement(models.Model):
 
     deadline_date = models.DateField(null=True, blank=True)
     deadline_time = models.TimeField(null=True, blank=True)
+    # Optional review scope for deadline announcements. Empty means a general deadline.
+    review_stage = models.CharField(max_length=100, blank=True, default="")
+    review_document_key = models.CharField(max_length=120, blank=True, default="")
+    review_document_name = models.CharField(max_length=120, blank=True, default="")
     schedule_date = models.DateField(null=True, blank=True)
     schedule_time = models.TimeField(null=True, blank=True)
     venue = models.CharField(max_length=200, null=True, blank=True)
