@@ -46,7 +46,7 @@ from allocation.views import (
     hod_reports, hod_reset_password, hod_search, hod_export_csv, hod_clear_all_data,
     
     # ---------------- Team & Allocation ----------------
-    create_team, add_men, allocate_view, save_allocations,
+    create_team, modify_student_domain, add_men, allocate_view, save_allocations,
     mentor_list, team_list, approve_team, modify_team, coordinator_edit_team,
     
     # ---------------- Mentor Reviews ----------------
@@ -155,6 +155,7 @@ urlpatterns = [
 
     # ==================== TEAM & ALLOCATION ====================
     path("student/create-team/", create_team, name="create_team"),
+    path("student/modify-domain/", modify_student_domain, name="modify_domain"),
     path("mentor/add-mentor/", add_men, name="add_men"),
     # Coordinator allocation (kept for coordinator)
     path("allocation/", allocate_view, name="run_allocation"),
