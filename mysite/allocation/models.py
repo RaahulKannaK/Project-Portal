@@ -52,6 +52,7 @@ class Team(models.Model):
     needs_update_problem = models.BooleanField(default=False)
     needs_update_domain = models.BooleanField(default=False)
     needs_update_members = models.BooleanField(default=False)
+    needs_update_class = models.BooleanField(default=False)
     
     # Coordinator feedback reason
     modification_reason = models.TextField(blank=True, null=True)
