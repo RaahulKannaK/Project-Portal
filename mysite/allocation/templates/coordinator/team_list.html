@@ -1228,6 +1228,15 @@
                     row.children[3].querySelector('.domain').textContent = result.domain || '[Not Set]';
                     row.children[4].textContent = result.members || '';
                     row.children[5].textContent = result.member_names || '';
+                    if (teamData[result.team_id]) {
+                        teamData[result.team_id].status = 'pending';
+                        teamData[result.team_id].needs_update_problem = false;
+                        teamData[result.team_id].needs_update_domain = false;
+                        teamData[result.team_id].needs_update_members = false;
+                        teamData[result.team_id].modification_reason = '';
+                    }
+                    pendingActions.approved.delete(Number(result.team_id));
+                    pendingActions.modified.delete(Number(result.team_id));
                     const status = row.querySelector('[id^="status-"]');
                     if (status) {
                         status.className = 'status-badge status-pending';
