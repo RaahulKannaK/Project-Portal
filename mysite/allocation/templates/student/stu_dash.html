@@ -901,6 +901,19 @@ function openAnnouncementsPanel() {
   document.getElementById('announcementsPanel').classList.add('active');
   document.getElementById('slideOverlay').classList.add('active');
   document.body.style.overflow = 'hidden';
+  fetch("{% url 'student_notifications_seen' %}", {
+    method: "POST",
+    headers: {"X-CSRFToken": getCookie("csrftoken")}
+  }).then(function () {
+    const badge = document.querySelector('.top-header .badge.bg-danger');
+    if (badge) badge.remove();
+  }).catch(function () {});
+}
+
+function getCookie(name) {
+  const cookie = document.cookie.split(';').map(function (part) { return part.trim(); })
+    .find(function (part) { return part.startsWith(name + '='); });
+  return cookie ? decodeURIComponent(cookie.split('=').slice(1).join('=')) : '';
 }
 
 function closeAnnouncementsPanel() {
