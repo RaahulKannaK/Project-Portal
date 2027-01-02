@@ -7,7 +7,7 @@ from django.contrib.auth import logout # type: ignore
 from django.http import JsonResponse, StreamingHttpResponse, Http404 # type: ignore
 from urllib.request import Request as URLRequest, urlopen
 from .models import ReviewDocumentRemark
-from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login,ImportJob,ReviewStage,ReviewDocumentRequirement,ProjectFile
+from .models import Student, Mentor_Login, Stu_Login,Team,Mentor,AllocationResult,Coordinator_Login,HOD,HOD_Login,ImportJob,ReviewStage,ReviewDocumentRequirement,ProjectFile,ProjectDocument
 from django.conf import settings # type: ignore
 from .train import allocate_mentors_ml
 from django.views.decorators.csrf import csrf_exempt # type: ignore
