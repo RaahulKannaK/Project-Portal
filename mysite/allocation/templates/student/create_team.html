@@ -842,12 +842,19 @@ body {
         <div class="update-banner">
             <i class="fas fa-exclamation-triangle"></i>
             <div>
-                <h5><i class="fas fa-edit me-2"></i>Update Required</h5>
-                <p>Your coordinator has flagged this team for changes. The latest team details will appear here after the coordinator updates them.</p>
+                <h5><i class="fas fa-bell me-2"></i>Coordinator Update Requested</h5>
+                <p>Your team information is shown below for reference. Any requested domain change must be completed separately in the Modify Domains module.</p>
                 {% if existing_team.modification_reason %}
                 <div class="update-reason">
                     <i class="fas fa-comment-dots me-2"></i>
-                    <strong>Coordinator:</strong> {{ existing_team.modification_reason }}
+                    <strong>Coordinator note:</strong> {{ existing_team.modification_reason }}
+                </div>
+                {% endif %}
+                {% if existing_team.needs_update_domain %}
+                <div class="mt-3">
+                    <a href="{% url 'modify_domain' %}" class="glass-button">
+                        <i class="fas fa-pen-to-square"></i> Open Modify Domains
+                    </a>
                 </div>
                 {% endif %}
             </div>
@@ -870,7 +877,7 @@ body {
                         {% if existing_team.needs_update_domain %}<span class="badge bg-warning text-dark ms-1"><i class="fas fa-pen me-1"></i>Domain review requested</span>{% endif %}
                         <span class="badge {% if existing_team.status == 'approved' %}bg-success{% elif existing_team.status == 'pending_update' %}bg-warning text-dark{% else %}bg-light text-dark{% endif %} ms-2">
                             {% if existing_team.status == 'approved' %}<i class="fas fa-check-circle me-1"></i>Approved
-                            {% elif existing_team.status == 'pending_update' %}<i class="fas fa-edit me-1"></i>Update Required
+                            {% elif existing_team.status == 'pending_update' %}<i class="fas fa-bell me-1"></i>Coordinator Update Requested
                             {% else %}<i class="fas fa-hourglass-half me-1"></i>Under Review{% endif %}
                         </span>
                     </div>
