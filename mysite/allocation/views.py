@@ -201,7 +201,7 @@ def student_dashboard(request):
     for candidate in Team.objects.only(
         "id", "project_title", "domain", "members", "member_names",
         "leader_id", "student_class", "status", "needs_update_domain",
-        "needs_update_problem", "needs_update_members", "modification_reason"
+        "needs_update_problem", "needs_update_members", "needs_update_class", "modification_reason"
     ):
         candidate_ids = [
             part.strip() for part in re.split(r"[,;|\n\r]+", candidate.members or "")
@@ -212,7 +212,10 @@ def student_dashboard(request):
         ):
             student_team = candidate
             break
-    domain_update_count = 1 if student_team and student_team.needs_update_domain else 0
+    domain_update_count = (
+        int(bool(student_team.needs_update_domain)) + int(bool(student_team.needs_update_class))
+        if student_team else 0
+    )
 
     # ===============================
     # RENDER DASHBOARD
@@ -2770,7 +2773,7 @@ def modify_student_domain(request):
     for candidate in Team.objects.only(
         "id", "project_title", "student_class", "domain", "members",
         "member_names", "leader_id", "status", "needs_update_domain",
-        "needs_update_problem", "needs_update_members", "modification_reason"
+        "needs_update_problem", "needs_update_members", "needs_update_class", "modification_reason"
     ):
         ids = [
             part.strip() for part in re.split(r"[,;|\n\r]+", candidate.members or "")
@@ -2796,33 +2799,52 @@ def modify_student_domain(request):
     ]
 
     if request.method == "POST":
-        if not team.needs_update_domain:
-            messages.info(request, "There is no pending domain update request for this team.")
-            return redirect("modify_domain")
-
-        selected_domain = request.POST.get("domain", "").strip().upper()
-        allowed_domains = {value for value, _label in domain_options}
-        if selected_domain not in allowed_domains:
-            messages.error(request, "Please select a valid project domain.")
-        elif selected_domain == (team.domain or "").strip().upper():
-            messages.warning(request, "Please choose a different domain from the current one.")
+        domain_submitted = "domain" in request.POST
+        class_submitted = "student_class" in request.POST
+        if domain_submitted and not team.needs_update_domain:
+            messages.error(request, "There is no pending domain update request for this team.")
+        elif class_submitted and not team.needs_update_class:
+            messages.error(request, "There is no pending class / section update request for this team.")
         else:
-            team.domain = selected_domain
-            team.needs_update_domain = False
-            remaining_updates = (
-                team.needs_update_problem or team.needs_update_members
-            )
-            if not remaining_updates:
-                team.status = "pending"
-                team.modification_reason = ""
-            team.save(update_fields=[
-                "domain", "needs_update_domain", "status", "modification_reason"
-            ])
-            messages.success(
-                request,
-                "Project domain updated successfully. The coordinator can now review the change."
-            )
-            return redirect("modify_domain")
+            changed_fields = []
+            if domain_submitted:
+                selected_domain = request.POST.get("domain", "").strip().upper()
+                allowed_domains = {value for value, _label in domain_options}
+                if selected_domain not in allowed_domains:
+                    messages.error(request, "Please select a valid project domain.")
+                elif selected_domain == (team.domain or "").strip().upper():
+                    messages.warning(request, "Please choose a different domain from the current one.")
+                else:
+                    team.domain = selected_domain
+                    team.needs_update_domain = False
+                    changed_fields.extend(["domain", "needs_update_domain"])
+            if class_submitted:
+                selected_class = request.POST.get("student_class", "").strip()
+                if not selected_class:
+                    messages.error(request, "Please enter the corrected class / section.")
+                elif len(selected_class) > 50:
+                    messages.error(request, "Class / section must be 50 characters or fewer.")
+                elif selected_class.casefold() == (team.student_class or "").strip().casefold():
+                    messages.warning(request, "Please enter a different class / section from the current one.")
+                else:
+                    team.student_class = selected_class
+                    team.needs_update_class = False
+                    changed_fields.extend(["student_class", "needs_update_class"])
+            if changed_fields:
+                remaining_updates = (
+                    team.needs_update_problem or team.needs_update_members
+                    or team.needs_update_domain or team.needs_update_class
+                )
+                if not remaining_updates:
+                    team.status = "pending"
+                    team.modification_reason = ""
+                changed_fields.extend(["status", "modification_reason"])
+                team.save(update_fields=list(dict.fromkeys(changed_fields)))
+                messages.success(
+                    request,
+                    "Requested team details updated successfully. The coordinator can now review the changes."
+                )
+                return redirect("modify_domain")
 
     students = {
         student.student_id: student.name
@@ -2839,8 +2861,9 @@ def modify_student_domain(request):
         "team": team,
         "members_list": members_list,
         "domain_options": domain_options,
-        "domain_update_count": 1 if team.needs_update_domain else 0,
+        "domain_update_count": int(bool(team.needs_update_domain)) + int(bool(team.needs_update_class)),
         "domain_update_requested": team.needs_update_domain,
+        "class_update_requested": team.needs_update_class,
         "current_domain": (team.domain or "").strip().upper(),
     })
 
@@ -5208,6 +5231,7 @@ def team_list(request):
             team.needs_update_problem = False
             team.needs_update_domain = False
             team.needs_update_members = False
+            team.needs_update_class = False
             team.modification_reason = ''
             team.save()
             approved_count += 1
@@ -5223,6 +5247,7 @@ def team_list(request):
             team.needs_update_problem = False
             team.needs_update_domain = False
             team.needs_update_members = False
+            team.needs_update_class = False
             
             # Set only selected fields
             # Keep the current team information visible to students. The flags
@@ -5235,6 +5260,9 @@ def team_list(request):
 
             if 'team_members' in fields:
                 team.needs_update_members = True
+
+            if 'class_section' in fields:
+                team.needs_update_class = True
             
             team.modification_reason = reason
             team.status = 'pending_update'
@@ -5430,6 +5458,7 @@ def approve_team(request, team_id):
     team.needs_update_problem = False
     team.needs_update_domain = False
     team.needs_update_members = False
+    team.needs_update_class = False
     team.modification_reason = ''
     team.save()
     
