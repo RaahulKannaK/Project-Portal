@@ -2551,12 +2551,6 @@ def create_team(request):
     # Calculate team possibilities for the class
     team_data = calculate_team_possibilities(student_class)
     
-    # Collect all members already used in any team (global check)
-    used_rolls = []
-    for t in Team.objects.all():
-        if t.members:
-            used_rolls.extend(t.members.split(","))
-
     # Team roster imports and older records may carry a class label that differs
     # from the class inferred at login. Membership is the reliable source of truth.
     def _member_ids(raw_members):
